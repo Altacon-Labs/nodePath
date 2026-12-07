@@ -1,7 +1,7 @@
 import {button as btn,textLink as link,panel} from './ui.mjs';
 import {readProject,readExplore,sourceLabel} from './data-source.mjs';
 import {element as el,icon,emptyState,createToasts,activityChart,cohortTable,roundedBarChart,sparklineChart} from './components.mjs';
-import {CHAINS,DAY,projectInput,sampleProject,importCSV,mergeEvents,summary,walletRows,cohorts,csvCell,validateBackup,filterProjectsByAge} from './model.mjs';
+import {CHAINS,DAY,projectInput,sampleProject,sampleExploreData,isStellarChain,importCSV,mergeEvents,summary,walletRows,cohorts,csvCell,validateBackup,filterProjectsByAge} from './model.mjs';
 import {createStore} from './store.mjs';
 
 const store=createStore(),view=document.querySelector('#view'),picker=document.querySelector('#project-picker'),toast=createToasts(document.querySelector('#toasts'));
@@ -28,16 +28,130 @@ function projectAgeLabel(ageDays){
  const years=Math.floor(ageDays/365.25),months=Math.floor((ageDays-years*365.25)/30.4375);
  return years+'y'+(months?' '+months+'mo':'');
 }
-function tickerPauseButton(track){
- const button=el('button','ticker-pause-button','Pause');
- button.type='button';
- button.setAttribute('aria-pressed','false');
- button.addEventListener('click',()=>{
-  const paused=track.classList.toggle('is-paused');
-  button.textContent=paused?'Resume':'Pause';
-  button.setAttribute('aria-pressed',String(paused));
- });
- return button;
+function orderedChainEntries(chainsObj){
+ return Object.entries(chainsObj).sort(([a],[b])=>a==='stellar'?-1:b==='stellar'?1:0);
+}
+function showAllLink(href,ariaLabel='Show all'){
+ const a=el('a','bento-card-action explore-show-all-link');
+ a.href=href;
+ a.setAttribute('aria-label',ariaLabel);
+ a.innerHTML='<span>Show all</span><img src="/assets/icons/arrow-up-right.svg" alt="" aria-hidden="true" width="13" height="13">';
+ return a;
+}
+function renderProjectDirectoryRow(chainId,project){
+ const row=el('a','project-directory-row');
+ row.href='#project/'+encodeURIComponent(chainId)+'/'+encodeURIComponent(project.address||project.symbol||project.name);
+ const info=el('div','project-row-info');
+ const identity=el('div','project-row-identity');
+ const symbol=el('span','project-row-symbol',project.symbol||project.category.slice(0,3).toUpperCase());
+ const name=el('strong','',project.name);
+ identity.append(symbol,name);
+ info.append(identity,el('span','project-row-category',project.category+' · '+(project.identifier||short(project.address))));
+ const metrics=el('div','project-row-metrics');
+ for(const[label,value]of [
+  ['Daily tx',Number.isFinite(project.dailyTx)?project.dailyTx.toLocaleString():'—'],
+  ['Active wallets',Number.isFinite(project.activeWallets)?project.activeWallets.toLocaleString():'—'],
+  ['Network share',Number.isFinite(project.share)?project.share+'%':'—'],
+  ['Trend',Number.isFinite(project.trend)?(project.trend>=0?'+':'')+project.trend+'%':'—'],
+  ['Age',projectAgeLabel(project.ageDays)]
+ ]){
+  const metric=el('span','project-row-metric');
+  metric.dataset.label=label;
+  metric.setAttribute('aria-label',label+': '+value);
+  metric.append(el('strong','',value));
+  metrics.append(metric);
+ }
+ row.append(info,metrics);
+ return row;
+}
+function renderTransactionFeedRow(item){
+ const row=el('div','feed-item-row');
+ const left=el('div','feed-left');
+ const iconWrap=el('div','feed-circle-icon');
+ iconWrap.append(icon('arrows-left-right'));
+ const description=el('div','transaction-feed-description');
+ description.append(el('div','feed-title',short(item.hash||'Unknown transaction')),el('div','feed-subtitle',short(item.from||'Unknown')+' → '+short(item.to||'Unknown')));
+ left.append(iconWrap,description);
+ const right=el('div','feed-right');
+ right.append(el('div','feed-val',item.value||'Transaction'),el('div','feed-time',item.time||''));
+ row.append(left,right);
+ return row;
+}
+function allProjects(chainId){
+ if(!exploreState){
+  view.append(el('div','bento-card','Loading projects…'));
+  readExplore().then(result=>{exploreState=result;render();});
+  return;
+ }
+ const network=exploreState.explore.chains[chainId];
+ if(!network){
+  const missing=el('div','bento-card');
+  missing.append(el('h2','','Network not found'),el('p','','This network is not in the current directory.'));
+  const back=el('a','project-back-link','Return to Explore');back.href='#explore';missing.append(back);view.append(missing);
+  return;
+ }
+ exploreSelectedChain=chainId;
+ const page=el('div','explore-container project-detail-page');
+ const back=el('a','project-back-link','← Back to Explore');back.href='#explore';
+ const card=el('div','bento-card project-directory-card');
+ const header=el('div','bento-card-header');
+ header.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/cube.svg" alt=""></div><span class="bento-card-title">All Projects on '+network.name+'</span></div>';
+ header.append(el('span','project-directory-label',network.mode==='live'?'Indexed projects':'Featured sample'));
+ const projects=network.topProtocols||[];
+ const toolbar=el('div','project-directory-toolbar');
+ const count=el('span','project-directory-count');
+ const ageLabel=el('label','project-age-filter-label','Project age');
+ const ageSelect=el('select','project-age-filter');
+ for(const[value,label]of [['all','All ages'],['under-1-year','Under 1 year'],['1-to-3-years','1–3 years'],['3-plus-years','3+ years']]){
+  const option=el('option','',label);option.value=value;ageSelect.append(option);
+ }
+ ageSelect.value=projectAgeFilter;
+ ageSelect.setAttribute('aria-label','Filter projects by age');
+ ageLabel.append(ageSelect);
+ toolbar.append(count,ageLabel);
+ const columnHeader=el('div','project-directory-column-header');
+ columnHeader.innerHTML='<span>Project</span><div class="project-row-metrics"><span>Daily tx</span><span>Active wallets</span><span>Network share</span><span>Trend</span><span>Age</span></div>';
+ const list=el('div','project-directory-set project-directory-full-list');
+ function renderAll(){
+  const visible=filterProjectsByAge(projects,projectAgeFilter);
+  count.textContent=visible.length+' '+(visible.length===1?'project':'projects');
+  list.replaceChildren();
+  for(const project of visible)list.append(renderProjectDirectoryRow(chainId,project));
+  if(!visible.length)list.append(el('p','project-directory-empty','No projects match this age filter.'));
+ }
+ ageSelect.addEventListener('change',()=>{projectAgeFilter=ageSelect.value;renderAll();});
+ renderAll();
+ card.append(header,toolbar,columnHeader,list);
+ page.append(back,card);
+ view.append(page);
+}
+function allTransactions(chainId){
+ if(!exploreState){
+  view.append(el('div','bento-card','Loading transactions…'));
+  readExplore().then(result=>{exploreState=result;render();});
+  return;
+ }
+ const network=exploreState.explore.chains[chainId];
+ if(!network){
+  const missing=el('div','bento-card');
+  missing.append(el('h2','','Network not found'),el('p','','This network is not in the current directory.'));
+  const back=el('a','project-back-link','Return to Explore');back.href='#explore';missing.append(back);view.append(missing);
+  return;
+ }
+ exploreSelectedChain=chainId;
+ const page=el('div','explore-container project-detail-page');
+ const back=el('a','project-back-link','← Back to Explore');back.href='#explore';
+ const card=el('div','bento-card network-context-card');
+ const header=el('div','bento-card-header');
+ header.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/arrows-down-up.svg" alt=""></div><span class="bento-card-title">Recent Transactions · '+network.name+'</span></div>';
+ const transactions=network.liveFeed||[];
+ header.append(el('span','project-directory-label',transactions.length+' '+(transactions.length===1?'transaction':'transactions')));
+ const list=el('div','compact-feed-list');
+ for(const item of transactions)list.append(renderTransactionFeedRow(item));
+ if(!transactions.length)list.append(el('p','project-directory-empty','No recent transactions available for this network.'));
+ card.append(header,list);
+ page.append(back,card);
+ view.append(page);
 }
 function inertTickerCopy(node){
  const copy=node.cloneNode(true);
@@ -190,13 +304,25 @@ function create(){
   const chainGrp=el('div','bento-input-group');
   const chainLabel=el('label','','Blockchain Network');
   const chainSelect=el('select','bento-input');
-  for(const[id,title]of Object.entries(CHAINS)){
+  for(const[id,title]of orderedChainEntries(CHAINS)){
     const o=el('option','',title);o.value=id;chainSelect.append(o);
   }
   chainGrp.append(chainLabel,chainSelect);
   f.append(chainGrp);
 
   const contract=field('Contract Address (20-byte EVM)','contract','0x…');
+  const contractLabel=contract.previousElementSibling;
+  function syncContractField(){
+    if(isStellarChain(chainSelect.value)){
+      contractLabel.textContent='Contract / Account Address (Stellar C… / G…)';
+      contract.placeholder='C… or G…';
+    }else{
+      contractLabel.textContent='Contract Address (20-byte EVM)';
+      contract.placeholder='0x…';
+    }
+  }
+  chainSelect.addEventListener('change',syncContractField);
+  syncContractField();
   const error=el('p','form-error');error.setAttribute('role','alert');
   const submit=el('button','track-cta-btn','Continue to Data Import');
   submit.type='submit';
@@ -270,9 +396,13 @@ async function explore(){
   }
 
   const data=exploreState.explore;
-  const chainId=data.chains[exploreSelectedChain]?exploreSelectedChain:data.defaultChainId||'1';
+  if(!data.chains.stellar){
+    const fallbackStellar=sampleExploreData().chains?.stellar;
+    if(fallbackStellar)data.chains={stellar:fallbackStellar,...data.chains};
+  }
+  const chainId=data.chains[exploreSelectedChain]?exploreSelectedChain:data.defaultChainId||'stellar';
   exploreSelectedChain=chainId;
-  const currentChain=data.chains[chainId]||data.chains['1'];
+  const currentChain=data.chains[chainId]||data.chains['stellar']||data.chains['1'];
   const feeValue=currentChain.averageFee??currentChain.avgGasGwei;
   const feeUnit=currentChain.feeUnit||'Gwei';
 
@@ -292,7 +422,7 @@ async function explore(){
   // 2. Chain Selection Pills & Status Bar
   const controlsBar=el('div','explorer-controls-bar');
   const chainGroup=el('div','chain-pill-group');
-  for(const[id,info]of Object.entries(data.chains)){
+  for(const[id,info]of orderedChainEntries(data.chains)){
     const pill=el('button','chain-pill-btn'+(id===chainId?' active':''));
     pill.type='button';
     pill.innerHTML='<span>'+info.name+'</span><span class="pill-sym">'+info.symbol+'</span>';
@@ -393,9 +523,9 @@ async function explore(){
   ageSelect.value=projectAgeFilter;
   ageSelect.setAttribute('aria-label','Filter projects by age');
   ageLabel.append(ageSelect);
-  const projectPause=tickerPauseButton(projectTrack);
+  const projectShowAll=showAllLink('#projects/'+encodeURIComponent(chainId),'Show all projects on '+currentChain.name);
   const projectActions=el('div','project-directory-header-actions');
-  projectActions.append(directoryLabel,projectPause);
+  projectActions.append(directoryLabel,projectShowAll);
   projectHeader.append(projectActions);
   projectToolbar.append(count,ageLabel);
   const columnHeader=el('div','project-directory-column-header');
@@ -405,30 +535,7 @@ async function explore(){
     count.textContent=visibleProjects.length+' '+(visibleProjects.length===1?'project':'projects');
     projectSet.replaceChildren();
     for(const project of visibleProjects){
-      const row=el('a','project-directory-row');
-      row.href='#project/'+encodeURIComponent(chainId)+'/'+encodeURIComponent(project.address||project.symbol||project.name);
-      const info=el('div','project-row-info');
-      const identity=el('div','project-row-identity');
-      const symbol=el('span','project-row-symbol',project.symbol||project.category.slice(0,3).toUpperCase());
-      const name=el('strong','',project.name);
-      identity.append(symbol,name);
-      info.append(identity,el('span','project-row-category',project.category+' · '+(project.identifier||short(project.address))));
-      const metrics=el('div','project-row-metrics');
-      for(const[label,value]of [
-        ['Daily tx',Number.isFinite(project.dailyTx)?project.dailyTx.toLocaleString():'—'],
-        ['Active wallets',Number.isFinite(project.activeWallets)?project.activeWallets.toLocaleString():'—'],
-        ['Network share',Number.isFinite(project.share)?project.share+'%':'—'],
-        ['Trend',Number.isFinite(project.trend)?(project.trend>=0?'+':'')+project.trend+'%':'—'],
-        ['Age',projectAgeLabel(project.ageDays)]
-      ]){
-        const metric=el('span','project-row-metric');
-        metric.dataset.label=label;
-        metric.setAttribute('aria-label',label+': '+value);
-        metric.append(el('strong','',value));
-        metrics.append(metric);
-      }
-      row.append(info,metrics);
-      projectSet.append(row);
+      projectSet.append(renderProjectDirectoryRow(chainId,project));
     }
     if(!visibleProjects.length)projectSet.append(el('p','project-directory-empty','No projects match this age filter.'));
     projectLoop.replaceChildren(...(visibleProjects.length>1?Array.from(projectSet.children,inertTickerCopy):[]));
@@ -470,24 +577,13 @@ async function explore(){
   transactionViewport.append(transactionTrack);
   const transactions=currentChain.liveFeed||[];
   transactions.forEach(item=>{
-    const row=el('div','feed-item-row');
-    const left=el('div','feed-left');
-    const iconWrap=el('div','feed-circle-icon');
-    iconWrap.append(icon('arrows-left-right'));
-    const description=el('div','transaction-feed-description');
-    description.append(el('div','feed-title',short(item.hash||'Unknown transaction')),el('div','feed-subtitle',short(item.from||'Unknown')+' → '+short(item.to||'Unknown')));
-    left.append(iconWrap,description);
-    const right=el('div','feed-right');
-    right.append(el('div','feed-val',item.value||'Transaction'),el('div','feed-time',item.time||''));
-    row.append(left,right);
-    transactionSet.append(row);
+    transactionSet.append(renderTransactionFeedRow(item));
   });
   if(!transactions.length)transactionSet.append(el('p','project-directory-empty','No recent transactions available for this network.'));
   if(transactions.length>1)transactionLoop.replaceChildren(...Array.from(transactionSet.children,inertTickerCopy));
   transactionTrack.classList.toggle('ticker-active',transactions.length>1);
   transactionTrack.style.setProperty('--ticker-duration',Math.max(18,transactions.length*5)+'s');
-  const transactionPause=tickerPauseButton(transactionTrack);
-  transactionsHeader.append(transactionPause);
+  transactionsHeader.append(showAllLink('#transactions/'+encodeURIComponent(chainId),'Show all recent transactions on '+currentChain.name));
   transactionsCard.append(transactionsHeader,transactionViewport);
   requestAnimationFrame(()=>{
     if(transactionTrack.isConnected)transactionViewport.style.height=Math.min(260,Math.max(112,transactionSet.getBoundingClientRect().height))+'px';
@@ -844,7 +940,11 @@ function data(p){
   const importCard=el('div','bento-card');
   const importHead=el('div','bento-card-header');
   importHead.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/arrows-down-up.svg" alt=""></div><span class="bento-card-title">Import Historical CSV</span></div><button class="pill-tab" id="download-tpl-btn" type="button">Template</button>';
-  importHead.querySelector('#download-tpl-btn').addEventListener('click',()=>download('nodepath-template.csv','chain_id,contract_address,wallet_address,transaction_hash,timestamp\r\n'+p.chainId+','+p.contract+',0x'+'2'.repeat(40)+',0x'+'a'.repeat(64)+','+new Date(Date.now()-DAY).toISOString()+'\r\n'));
+  importHead.querySelector('#download-tpl-btn').addEventListener('click',()=>{
+    const sampleWallet=isStellarChain(p.chainId)?'G'+'A'.repeat(55):'0x'+'2'.repeat(40);
+    const sampleHash=isStellarChain(p.chainId)?'a'.repeat(64):'0x'+'a'.repeat(64);
+    download('nodepath-template.csv','chain_id,contract_address,wallet_address,transaction_hash,timestamp\r\n'+p.chainId+','+p.contract+','+sampleWallet+','+sampleHash+','+new Date(Date.now()-DAY).toISOString()+'\r\n');
+  });
   
   const f=el('form','bento-input-group');
   const label=el('label','','Select CSV File (Max 5,000 rows / 1 MB)'),input=el('input','bento-input');
@@ -1067,25 +1167,25 @@ function render(){
   const page=hash.slice(1);
 
   // Topbar and Breadcrumb
+  const isExploreRoute=page==='explore'||page.startsWith('project/')||page.startsWith('projects/')||page.startsWith('transactions/');
   const connection=p?dataStates.get(p.id):null;
   const sourceStatusEl=document.querySelector('#source-status');
   if(sourceStatusEl){
-    if(page==='explore') sourceStatusEl.textContent='Public network feed';
+    if(isExploreRoute) sourceStatusEl.textContent='Public network feed';
     else sourceStatusEl.textContent=p?(connection?.loading?'Checking backend · saved data shown':sourceLabel(connection)):'Local workspace';
   }
   const breadcrumb=document.querySelector('#breadcrumb');
   if(breadcrumb){
-    if(page==='explore') breadcrumb.textContent='Ecosystem Explore';
+    if(isExploreRoute) breadcrumb.textContent='Ecosystem Explore';
     else breadcrumb.textContent=p?p.name:'My Projects';
   }
   storageStatus();
 
   // Navigation link visibility & current highlights
-  const isExplorePage=page==='explore';
   for(const a of document.querySelectorAll('nav a')){
     const href=a.getAttribute('href');
     if(href==='#explore'){
-      if(isExplorePage) a.setAttribute('aria-current','page');
+      if(isExploreRoute) a.setAttribute('aria-current','page');
       else a.removeAttribute('aria-current');
     }else{
       a.hidden=!p;
@@ -1101,6 +1201,14 @@ function render(){
   }else if(page==='create'){
     create();
     document.title='Track a project · NodePath';
+  }else if(page.startsWith('projects/')){
+    const[,chainId]=page.split('/');
+    allProjects(decodeURIComponent(chainId||''));
+    document.title='Projects · NodePath';
+  }else if(page.startsWith('transactions/')){
+    const[,chainId]=page.split('/');
+    allTransactions(decodeURIComponent(chainId||''));
+    document.title='Recent Transactions · NodePath';
   }else if(page.startsWith('project/')){
     const[,chainId,projectKey]=page.split('/');
     projectDetails(decodeURIComponent(chainId||''),decodeURIComponent(projectKey||''));
