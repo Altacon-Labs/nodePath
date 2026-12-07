@@ -20,3 +20,5 @@ Provider choice (Alchemy/Infura/QuickNode), indexer vendor, auth provider, hoste
 ## Implemented local journey
 
 Welcome, sample exploration, project setup, CSV imports, computed Overview/Wallets/Retention, drilldowns, period comparisons, filtering, CSV export and versioned JSON backup/restore are now implemented locally. Hosted authentication, live chain ingestion, tenant authorization and background processing remain future backend work. The local workflow no longer depends on the API demo fixtures.
+
+See [Stellar & Soroban Implementation Roadmap](stellar-roadmap.md) for the scoped Stellar Wave milestones separating current UI/CSV support from planned live Horizon and Soroban RPC indexing.

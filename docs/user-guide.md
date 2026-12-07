@@ -13,13 +13,13 @@ Open http://localhost:3000. The welcome screen asks what project you want to und
 5. Open Retention. Unavailable cells are immature observations, not zero retention. Inspect a cohort to see its wallets over the full imported history.
 6. Export matching wallets or retention results as CSV.
 
-The public network browser includes a Stellar sample alongside EVM networks. Its featured project statistics are illustrative sample data. Creating a tracked project and importing transaction CSVs currently supports Ethereum, Base, Arbitrum and Polygon only; Stellar project ingestion is not implemented yet.
+The public network browser defaults to a **Stellar** (`XLM`) sample alongside EVM networks. Its featured project statistics and live feed are illustrative sample data. You can also create local tracked projects for Stellar (`C…` / `G…` addresses) and EVM chains (`1`, `8453`, `42161`, `137`) and import CSV transaction records; live Horizon/Soroban RPC indexing is planned in the [Stellar Implementation Roadmap](stellar-roadmap.md).
 
 Selecting a featured project opens its project dashboard with activity, acquisition and retention metrics plus project information. Those dashboard values are illustrative for sample projects. Outreach attribution and developer repository metrics show as not connected until their data integrations are implemented.
 
 ## Create your project
 
-1. Click Create a project. Enter a name, select Ethereum/Base/Arbitrum/Polygon and enter an EVM contract address.
+1. Click **Track a project**. Enter a name, select Stellar/Ethereum/Base/Arbitrum/Polygon, and enter a Stellar (`C…` / `G…`) or EVM (`0x…`) contract address.
 2. Continue to Data sources. The project starts with no metrics and an honest Awaiting first import state.
 3. Download the CSV template. Replace the example row with confirmed transaction records from your data source; the template is not a chain export.
 4. Import a CSV. Rows must match the chosen chain and contract. Errors identify the offending row. Imports are atomic: a validation failure does not partially add data. Reimporting identical wallet/transaction pairs does not duplicate them.

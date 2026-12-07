@@ -1,28 +1,48 @@
 # Architecture
 
-## Current working path
+## Overview
 
-Browser onboarding -> project setup -> local CSV import -> validated normalized transaction records -> shared browser analytics model -> Overview / Wallets / Retention -> CSV exports and JSON backup/restore.
+NodePath uses a workspace monorepo where `apps/web` is a **Next.js 16 App Router** (`React 19`) frontend backed by pure ES module analytics libraries, shared domain/fixture packages, and Next.js Route Handlers alongside an independent `apps/api` service boundary.
 
-apps/web/public/model.mjs owns CSV parsing, project scope validation, deduplication, period metrics, cohort follow-up windows and backup validation. store.mjs owns the versioned local-storage workspace and in-memory fallback. app.mjs composes screens and routes via URL hashes. components.mjs owns reusable safe DOM factories, cards, charts, tables, empty states, icons and toasts. theme.mjs applies persistent appearance before CSS loads. All user-provided text is rendered with textContent.
+## Frontend & local analytics flow
 
-The UI computes from actual imported records or a clearly labelled sample dataset. There are no mixed hard-coded headline metrics. Hash routes support welcome, setup, overview, wallets, retention, data and settings; filters reset on project changes. Dynamic routes can be reloaded. Account previews remain separate and do not gate the local workflow.
+`apps/web/src/components/WorkspaceShell.jsx` manages workspace state, hash navigation (`#explore`, `#projects/<chainId>`, `#transactions/<chainId>`, `#project/<chainId>/<key>`, `#create`, `#overview`, `#wallets`, `#retention`, `#data`, `#settings`), project selection, and theme-aware loading skeletons (`Skeletons.jsx`).
 
-Local storage is versioned. Backup restoration validates project shape and transaction records before replacing state. Failed storage writes keep in-memory data and show a persistent warning. No passwords, RPC credentials or social identities are collected by the analytics journey.
+Core client/shared modules live in `apps/web/src/lib/`:
 
-## Backend boundaries
+- `model.mjs`: Chain registry (`stellar`, Ethereum `1`, Base `8453`, Arbitrum `42161`, Polygon `137`), Stellar (`C…`/`G…`) & EVM (`0x…`) address/hash validation, CSV parsing and atomic ingestion, deduplication, period metrics (`summary`), weekly UTC cohort retention (`cohorts`), and JSON backup validation (`validateBackup`).
+- `store.mjs`: Versioned `localStorage` persistence (`nodepath-workspace-v1`) with graceful in-memory fallback when storage is unavailable or full.
+- `data-source.mjs`: Backend-aware read adapter (`readExplore`, `readProject`, `sourceLabel`) with request-token stale-response suppression and strict validation of API snapshots.
+- `format.mjs`: Deterministic UTC date formatting, address truncation, chain ordering (`stellar` first), and browser file downloads.
 
-apps/api is an independent demonstration HTTP service with fixed fixtures; the guided local UI does not use its overview data. workers/indexer and workers/analytics are dry-run entry points. PostgreSQL infrastructure is optional and not wired into the local journey. packages/domain and packages/sdk are future shared backend/transport foundations.
+UI components in `apps/web/src/components/`:
 
-## Path to hosted multi-tenant operation
+- `ExploreViews.jsx`: Ecosystem Explore view (`ExploreView`), full-page directory/feed drilldowns (`AllProjectsView`, `AllTransactionsView`), and `ProjectDetailView`. Uses discrete step updates for `Recent Transactions` and `Show all` links into dedicated views.
+- `ProtocolViews.jsx`: `CreateProjectView`, `OverviewView`, `WalletsView`, `RetentionView`, `DataSourcesView`, and `SettingsView`.
+- `Charts.jsx`: Pure React SVG visualizations (`RoundedBarChart`, `SparklineChart`, `ActivityChart`).
+- `AuthScreen.jsx`: Standalone preview UI for `/sign-up`, `/login`, and `/sign-in` App Router pages.
+- `Toasts.jsx` & `ThemeToggle.jsx`: Accessible toast notifications (`role="status"` / `role="alert"`) and dark/light theme synchronization (`nodepath-theme`).
 
-Replace the local store with authenticated, tenant-scoped repositories while preserving model semantics. Implement project memberships and server-side authorization for all queries. Select an auth provider, add secure sessions, verification and recovery. Do not use browser project IDs as proof of access.
+## Backend & API boundaries
 
-Implement durable chain events including chain_id, contract, block_number/hash, transaction_hash, log_index, occurred_at and ingested_at. Distinguish transaction-level UI records from log-level event uniqueness. Add bounded ingestion batches, rate limits, finality thresholds, reorg rollback, replay, atomic checkpoints and idempotent writes. Materialize versioned metric snapshots only after the event model is stable.
-
-Require consent-based identity linking, tenant isolation tests, signed wallet proof if needed, secrets management, observability, backups and retention/deletion controls before customer data is hosted. Use exact numeric types for future monetary values. No private keys belong in this platform.
-
+- **Next.js Route Handlers (`apps/web/src/app/`):**
+  - `health/route.js` -> `GET /health`
+  - `v1/[...path]/route.js` -> `GET /v1/explore`, `GET /v1/projects/*`, `GET /v1/overview`, `GET /v1/wallets/*`
+  Both consume `@nodepath/mock-data` and `@nodepath/domain` directly so deployments with `Root Directory = apps/web` serve all endpoints natively.
+- **Standalone API (`apps/api/src/app.mjs`, `api/[...path].mjs`):** Independent HTTP handler sharing the same contract for local `npm run dev` and standalone API testing.
+- **Workers & Infrastructure (`workers/indexer`, `workers/analytics`, `infrastructure/compose.yaml`):** Extension boundaries for future Stellar Horizon / Soroban RPC indexing, PostgreSQL persistence, and cohort materialization.
 
 ## Backend-aware read adapter
 
-public/data-source.mjs validates project snapshots, chooses backend/local/cache/mock results and classifies failure states. packages/mock-data is the single fixture generator used by both browser fallback and the demo API. Browser import maps resolve that workspace package through an allowlisted local asset. No external runtime dependencies were added. public/ui.mjs centralizes reusable buttons, links and panels alongside the shared chart/table/empty-state/toast components. Per-project request tokens suppress stale responses; source refreshes do not rebuild setup/import/settings forms. Successful local imports invalidate pending reads, and restored workspaces reset connection state.
+`apps/web/src/lib/data-source.mjs` validates `/v1/explore` and `/v1/projects/:id` responses:
+- Sample exploration falls back to `@nodepath/mock-data` when the API is unavailable.
+- Personal projects keep local CSV imports or cached backend snapshots on network/server outages (`404`, `408`, `429`, `5xx`), never mixing mock transactions into user projects.
+- `401`/`403` and malformed snapshots surface explicit error states instead of silently falling back.
+
+## Path to hosted multi-tenant operation
+
+See [Stellar & Soroban Implementation Roadmap](stellar-roadmap.md) and [Delivery Roadmap](roadmap.md) for the full plan:
+
+1. Replace browser-local storage with authenticated, tenant-scoped PostgreSQL repositories while preserving `model.mjs` metric semantics.
+2. Add live Stellar Horizon and Soroban RPC ingestion in `workers/indexer` with cursor checkpointing, rate-limit backoff, finality handling, and idempotent `(chain_id, contract, tx_hash, event_index)` writes.
+3. Add project memberships, server-side authorization, consent-based attribution, and tenant isolation tests before hosting customer data.
