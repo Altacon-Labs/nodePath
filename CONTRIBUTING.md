@@ -12,7 +12,7 @@ Search existing issues and pull requests. For a bug, include reproduction steps,
 
 ## Code and UI conventions
 
-Use ES modules and named exports. Keep shared calculations in packages/domain and transport logic in packages/sdk. Keep reusable browser components in apps/web/public/components.mjs until a framework migration is agreed. Components must accept data/actions rather than read app globals. Avoid hidden coupling between frontend and storage.
+Use ES modules and named exports. Keep shared calculations in `packages/domain` and transport logic in `packages/sdk`. Keep Next.js UI components modular under `apps/web/src/components/` and analytics/storage helpers under `apps/web/src/lib/`. Components must accept data/actions via props rather than introducing hidden coupling to global state.
 
 Follow docs/design-system.md for every UI change. All text uses Manrope, all icons come from Phosphor, layout uses the 8-point spacing scale, cards have no borders, and pills/badges are prohibited. Include loading, empty, error and success behavior. Use toasts for action feedback with accessible announcements. Include screenshots and describe keyboard behavior in UI pull requests.
 
@@ -22,5 +22,5 @@ Explain the problem, resulting behavior and checks actually run. Mark unfinished
 
 ## Security and licensing
 
-Never include keys, private user data or .env files. Follow SECURITY.md for sensitive reports. The uploaded repository did not include a license. Until its owners choose one, this scaffold does not grant an open-source license; a public repository alone does not provide one. Do not copy third-party code without compatible terms and attribution.
+Never include keys, private user data or .env files. Follow SECURITY.md for sensitive reports. Contributions to this repository are licensed under the [MIT License](LICENSE). Do not copy third-party code without compatible terms and attribution.
 

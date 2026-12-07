@@ -1,81 +1,89 @@
 # NodePath
 
-Understand which wallets become active and keep returning. NodePath now provides a guided, local analytics workflow: explore a complete sample project or create a project and analyse your own transaction CSV.
+NodePath is an open-source Web3 growth intelligence platform built to help blockchain protocols understand ecosystem activity, wallet acquisition, user retention, and protocol adoption—with first-class **Stellar** and **EVM** exploration and local analytics workflows.
 
-## Run
+## Architecture overview
 
-Requires Node.js 22+ and npm 10+. Extract the repository, open a terminal in the nodePath folder containing package.json, then:
+- **Web (`apps/web`)**: **Next.js 16 App Router** (`React 19`) application featuring:
+  - **Ecosystem Explore (`/` / `#explore`)**: Multi-chain network selector (**Stellar** default, plus Ethereum, Base, Arbitrum, Polygon), rounded activity charts, filterable project directory, step-updated Recent Transactions feed, `Show all` drilldowns (`#projects/<chainId>`, `#transactions/<chainId>`), project detail dashboards (`#project/<chainId>/<key>`), and theme-aware skeleton loading states.
+  - **Protocol Analytics (`#create`, `#overview`, `#wallets`, `#retention`, `#data`, `#settings`)**: Local project tracking for Stellar (`C…` / `G…`) and EVM (`0x…`) contracts, CSV transaction ingestion, new vs. returning wallet segmentation, weekly UTC cohort retention tables, CSV exports, and versioned JSON backup/restore.
+  - **Account Preview Routes (`/sign-up`, `/login`, `/sign-in`)**: Standalone Next.js App Router authentication UI previews.
+  - **Next.js Route Handlers (`/health`, `/v1/*`)**: Built-in endpoints serving `/health`, `/v1/explore`, `/v1/projects/sample`, `/v1/overview`, and `/v1/wallets/:address` backed by `@nodepath/mock-data` and `@nodepath/domain`.
+- **API (`apps/api`)**: Standalone HTTP API server (`src/app.mjs`, `src/server.mjs`) and Vercel adapter ([api/[...path].mjs](api/%5B...path%5D.mjs)) sharing the same fixture and validation contracts.
+- **Packages & Workers**:
+  - `packages/domain`: Shared wallet/transaction validation and retention primitives.
+  - `packages/mock-data`: Deterministic sample generator for Stellar and EVM networks/projects.
+  - `packages/sdk`: Future API client foundation.
+  - `workers/indexer` & `workers/analytics`: Extension boundaries for live Stellar Horizon / Soroban RPC ingestion and analytics aggregation.
+
+## Run locally
+
+Requires **Node.js 22+** and **npm 10+**. From the repository root:
 
 ~~~sh
 npm ci
 npm run dev
 ~~~
 
-Open http://localhost:3000. Choose **Explore sample project** for the fastest tour. No account, RPC key or database is required. Press Ctrl+C to stop.
+Open `http://localhost:3000` (or `npm run dev --workspace=@nodepath/web` to run the Next.js app alone).
 
 ## Deploy on Vercel
 
-Import the repository into Vercel with the project root as the Root Directory. Keep the configured build command (`npm run build`) and output directory (`dist`); the Next.js app is configured to build into that directory. Use Node.js 22 or newer. The build runs syntax checks and tests, and the API routes run as Vercel Functions. Vercel deploys automatically from the connected Git repository; `npx vercel --prod` is also available from the repository root.
+Import `Altacon-Labs/nodePath` (or your fork) into Vercel with:
 
-This deployment is suitable for the current demo, not for real user or business data: projects are stored in each visitor's browser, the API serves illustrative data, and the account screens do not authenticate users. Add authenticated server-side storage, real data providers, monitoring, and an appropriate privacy/security review before using it as a production service.
+- **Root Directory:** `apps/web`
+- **Framework Preset:** `Next.js`
+- **Build Command / Output Directory:** leave overrides off (`next build` -> `.next`)
+- **Node.js Version:** `22.x` or `24.x`
 
-## Complete local journey
-
-1. Start: explore a sample or create your project.
-2. Define scope: project name, EVM chain and contract; activation means first observed transaction with that contract.
-3. Add data: import confirmed transaction CSVs. Status reflects real imported records; no simulated provider connection.
-4. Review Overview: active, new and returning wallets, previous-period comparison and daily activity, all computed from one dataset.
-5. Investigate Wallets: inspect a metric's wallets, search, filter, view transaction history and export matching rows.
-6. Investigate Retention: examine mature weekly cohorts, inspect a cohort's wallets and export results.
-7. Settings: rename projects, export/restore a workspace backup or delete a project with typed confirmation.
-
-Projects and transactions persist in this browser. Project switching resets filters. Export backups before clearing browser data. If storage is blocked/full, the app warns that changes are temporary. Browser storage is not shared, encrypted account storage.
-
-Read the [user guide](docs/user-guide.md), [CSV format](docs/csv-import.md), [architecture](docs/architecture.md), [validation](docs/validation.md) and [migration](docs/migration.md).
+> **Note:** The current deployment serves illustrative sample data for public network exploration and local browser storage for tracked projects. Do not treat it as an authenticated production multi-tenant deployment until server-side auth and database persistence are wired up.
 
 ## What is and is not connected
 
-The sample uses illustrative transactions; imported projects calculate from the CSV rows you provide. No live blockchain provider, authenticated account, multi-user workspace, continuous indexing, monetary valuation or AI prediction is connected. Uploaded data is validated structurally and scoped to your project; it is not independently verified against a chain.
+- **Implemented today:** Stellar & EVM sample network exploration, Stellar (`C…`/`G…`) and EVM (`0x…`) local project creation and CSV ingestion, computed Overview/Wallets/Retention metrics, cohort drilldowns, CSV exports, JSON backup/restore, skeleton loading, and Next.js Route Handlers returning deterministic mock fixtures.
+- **Planned (see [Stellar Implementation Roadmap](docs/stellar-roadmap.md)):** Live Stellar Horizon & Soroban RPC indexing, PostgreSQL persistence, background worker checkpointing, authenticated accounts, and multi-tenant project isolation.
 
-The /login and /sign-up routes remain optional account-interface previews. They do not create accounts/sessions and are not a prerequisite for using the app. The main navigation focuses on working analytics instead.
-
-The API and worker scaffolds remain extension boundaries. The guided local UI does not call the old fixed-metric demo API. See docs/roadmap.md before extending to live data.
-
-## Development
+## Development & checks
 
 ~~~sh
-npm run check
-npm test
-npm run build
+npm run check          # Syntax checks across all .mjs files
+npm test               # Node.js test runner (API, domain, data-source, journey tests)
+npm run build          # Runs check + test + next build (@nodepath/web)
 npm run worker:indexer
 npm run worker:analytics
 ~~~
 
-The production build runs syntax checks and tests, then writes the Next.js build to `apps/web/dist/`. CI runs checks and tests on Node 22 and 24. Optional PostgreSQL: docker compose -f infrastructure/compose.yaml up -d (not used by the local journey).
+Optional local PostgreSQL container: `docker compose -f infrastructure/compose.yaml up -d`.
 
 ## Repository layout
 
 ~~~text
-apps/web/          guided dashboard, onboarding, account previews, analytics model and local storage
-apps/api/          demonstration HTTP API and future backend boundary
-workers/           indexing and analytics fixture entry points
-packages/domain/   shared validation and retention primitives
-packages/sdk/      future API client
-infrastructure/    optional development PostgreSQL
-scripts/           dev launcher and syntax checks
-.github/           CI, issue templates and PR template
-docs/              product spec, architecture, contribution-related and user documentation
+apps/web/
+  src/app/             Next.js App Router pages, layout, globals.css, Route Handlers (/health, /v1/*)
+  src/components/      ExploreViews, ProtocolViews, WorkspaceShell, AuthScreen, Charts, Skeletons, Toasts, ThemeToggle
+  src/lib/             Analytics model, local store, backend-aware data adapter, formatting helpers
+  test/                Data-source and analytics journey tests
+apps/api/              Standalone HTTP API server and tests
+workers/               Indexer and analytics worker entry points
+packages/domain/       Shared validation and retention primitives
+packages/mock-data/    Deterministic Stellar and EVM sample fixture generator
+packages/sdk/          Future API client
+infrastructure/        Optional PostgreSQL Docker Compose setup
+scripts/               Dev launcher, syntax checker, and Wave issue publishing script
+docs/                  Architecture, Stellar roadmap, API, CSV, user guide, design system
 ~~~
 
-## Design and contribution
+## Documentation & contributing
 
-Manrope typography, Phosphor icons, an 8-point layout scale, borderless cards, reusable components, accessible toasts and useful empty states. One sun/moon button switches light/dark; your choice persists. Fonts/icons currently require network access to pinned CDN assets.
+- [Stellar & Soroban Implementation Roadmap](docs/stellar-roadmap.md)
+- [Technical Architecture](docs/architecture.md)
+- [API Integration](docs/api.md)
+- [CSV Import Format](docs/csv-import.md)
+- [User Guide](docs/user-guide.md)
+- [Design System](docs/design-system.md)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
 
-See [CONTRIBUTING.md](CONTRIBUTING.md), [design system](docs/design-system.md), [community conduct](CODE_OF_CONDUCT.md), [security reporting](SECURITY.md) and [third-party notices](THIRD_PARTY_NOTICES.md). The owner must choose a project license before this can be represented as licensed open source. Original Git history and origin are preserved; no commit or push has been made.
+## License
 
-
-## Backend-aware data and offline mocks
-
-The frontend now reads GET /v1/projects/{id} through the web proxy. The demo API serves the sample project using the shared packages/mock-data generator; when the API is off, the sample falls back to the same mock-data contract. Personal projects keep their own imports or cached backend snapshots and never receive invented sample activity. Valid empty backend data stays empty; unauthorized/invalid responses show errors. The source indicator distinguishes backend, mock, local and cached data. Use Refresh data source to retry. See docs/api.md for the integration contract.
-
-Run npm run dev for web + demo API, or npm run dev:web to use the frontend with the API offline. No external service is needed for sample fallback.
+NodePath is open-source software licensed under the [MIT License](LICENSE).

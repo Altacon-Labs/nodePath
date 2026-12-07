@@ -1,0 +1,51 @@
+name: Stellar Wave Task
+description: Scoped contributor task for NodePath (Stellar & Soroban analytics)
+title: "[Wave]: "
+labels: ["stellar"]
+body:
+  - type: dropdown
+    id: difficulty
+    attributes:
+      label: Difficulty
+      options:
+        - good first issue
+        - intermediate
+        - advanced
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - soroban
+        - stellar
+        - frontend
+        - backend
+        - testing
+        - documentation
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary & context
+      description: What problem does this solve and how does it fit NodePath's Stellar roadmap?
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Relevant files / packages
+      description: List the packages or files involved (e.g. packages/domain, workers/indexer, apps/web).
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Concrete, verifiable requirements for completing this sprint issue.
+      value: |
+        - [ ] Implementation matches existing conventions and design tokens
+        - [ ] `npm run check` and `npm test` pass
+        - [ ] Relevant unit/integration tests added or updated
+    validations:
+      required: true
