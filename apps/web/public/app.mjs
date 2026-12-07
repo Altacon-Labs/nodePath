@@ -1,6 +1,6 @@
 import {button as btn,textLink as link,panel} from './ui.mjs';
 import {readProject,readExplore,sourceLabel} from './data-source.mjs';
-import {element as el,icon,emptyState,createToasts,activityChart,cohortTable,roundedBarChart,sparklineChart,tpsHistogram,worldDotMap} from './components.mjs';
+import {element as el,icon,emptyState,createToasts,activityChart,cohortTable,roundedBarChart,sparklineChart} from './components.mjs';
 import {CHAINS,DAY,projectInput,sampleProject,importCSV,mergeEvents,summary,walletRows,cohorts,csvCell,validateBackup,filterProjectsByAge} from './model.mjs';
 import {createStore} from './store.mjs';
 
@@ -27,6 +27,28 @@ function projectAgeLabel(ageDays){
  if(ageDays<365)return Math.floor(ageDays/30.4375)+' mo';
  const years=Math.floor(ageDays/365.25),months=Math.floor((ageDays-years*365.25)/30.4375);
  return years+'y'+(months?' '+months+'mo':'');
+}
+function tickerPauseButton(track){
+ const button=el('button','ticker-pause-button','Pause');
+ button.type='button';
+ button.setAttribute('aria-pressed','false');
+ button.addEventListener('click',()=>{
+  const paused=track.classList.toggle('is-paused');
+  button.textContent=paused?'Resume':'Pause';
+  button.setAttribute('aria-pressed',String(paused));
+ });
+ return button;
+}
+function inertTickerCopy(node){
+ const copy=node.cloneNode(true);
+ copy.setAttribute('aria-hidden','true');
+ copy.inert=true;
+ if(copy.matches('a,button,input,select,[tabindex]')){
+  copy.tabIndex=-1;
+  copy.removeAttribute('href');
+ }
+ for(const control of copy.querySelectorAll('a,button,input,select,[tabindex]'))control.tabIndex=-1;
+ return copy;
 }
 function projectDetails(chainId,projectKey){
  if(!exploreState){
@@ -350,8 +372,15 @@ async function explore(){
   const projectHeader=el('div','bento-card-header');
   projectHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/cube.svg" alt=""></div><span class="bento-card-title">Projects on '+currentChain.name+'</span></div>';
   const directoryLabel=el('span','project-directory-label',currentChain.mode==='live'?'Indexed projects':'Featured sample');
-  projectHeader.append(directoryLabel);
+  const projectTrack=el('div','vertical-ticker');
+  const projectTicker=el('div','ticker-track project-directory-track');
+  const projectSet=el('div','ticker-set project-directory-set');
+  const projectLoop=el('div','ticker-set project-directory-set ticker-copy');
+  projectLoop.setAttribute('aria-hidden','true');projectLoop.inert=true;
+  projectTicker.append(projectSet,projectLoop);
+  projectTrack.append(projectTicker);
   const projectList=el('div','project-directory-list');
+  projectList.append(projectTrack);
   const projectTable=el('div','project-directory-scroll');
   const projects=currentChain.topProtocols||[];
   const projectToolbar=el('div','project-directory-toolbar');
@@ -364,13 +393,17 @@ async function explore(){
   ageSelect.value=projectAgeFilter;
   ageSelect.setAttribute('aria-label','Filter projects by age');
   ageLabel.append(ageSelect);
+  const projectPause=tickerPauseButton(projectTrack);
+  const projectActions=el('div','project-directory-header-actions');
+  projectActions.append(directoryLabel,projectPause);
+  projectHeader.append(projectActions);
   projectToolbar.append(count,ageLabel);
   const columnHeader=el('div','project-directory-column-header');
   columnHeader.innerHTML='<span>Project</span><div class="project-row-metrics"><span>Daily tx</span><span>Active wallets</span><span>Network share</span><span>Trend</span><span>Age</span></div>';
   function renderProjectRows(){
     const visibleProjects=filterProjectsByAge(projects,projectAgeFilter);
     count.textContent=visibleProjects.length+' '+(visibleProjects.length===1?'project':'projects');
-    projectList.replaceChildren();
+    projectSet.replaceChildren();
     for(const project of visibleProjects){
       const row=el('a','project-directory-row');
       row.href='#project/'+encodeURIComponent(chainId)+'/'+encodeURIComponent(project.address||project.symbol||project.name);
@@ -395,9 +428,16 @@ async function explore(){
         metrics.append(metric);
       }
       row.append(info,metrics);
-      projectList.append(row);
+      projectSet.append(row);
     }
-    if(!visibleProjects.length)projectList.append(el('p','project-directory-empty','No projects match this age filter.'));
+    if(!visibleProjects.length)projectSet.append(el('p','project-directory-empty','No projects match this age filter.'));
+    projectLoop.replaceChildren(...(visibleProjects.length>1?Array.from(projectSet.children,inertTickerCopy):[]));
+    projectTrack.classList.toggle('ticker-active',visibleProjects.length>1);
+    projectTrack.style.setProperty('--ticker-duration',Math.max(16,visibleProjects.length*6)+'s');
+    projectList.style.height='auto';
+    requestAnimationFrame(()=>{
+      if(projectTrack.isConnected)projectList.style.height=Math.min(340,projectSet.getBoundingClientRect().height)+'px';
+    });
   }
   ageSelect.addEventListener('change',()=>{projectAgeFilter=ageSelect.value;renderProjectRows();});
   renderProjectRows();
@@ -412,67 +452,63 @@ async function explore(){
 
   container.append(heroRow);
 
-  // 5. Middle Bento Row (Recent Blocks + Total Staked + TPS Histogram)
-  const triRow=el('div','bento-row bento-tri-grid');
+  // 5. Compact context for the selected network.
+  container.append(el('h2','network-context-heading','Network context'));
+  const contextRow=el('div','bento-row network-context-row');
 
-  // Recent sequence activity
-  const blocksCard=el('div','bento-card');
-  const blocksHeader=el('div','bento-card-header');
-  blocksHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/cube.svg" alt=""></div><span class="bento-card-title">'+(currentChain.blockListTitle||'Recent Blocks')+'</span></div>';
-  const blockFeedList=el('div','compact-feed-list');
-  const blocks=currentChain.recentBlocks||[];
-  blocks.forEach(b=>{
+  const transactionsCard=el('div','bento-card network-context-card');
+  const transactionsHeader=el('div','bento-card-header');
+  transactionsHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/arrows-down-up.svg" alt=""></div><span class="bento-card-title">Recent Transactions</span></div>';
+  const transactionTrack=el('div','vertical-ticker');
+  const transactionTicker=el('div','ticker-track transaction-ticker-track');
+  const transactionSet=el('div','ticker-set transaction-ticker-set');
+  const transactionLoop=el('div','ticker-set transaction-ticker-set ticker-copy');
+  transactionLoop.setAttribute('aria-hidden','true');transactionLoop.inert=true;
+  transactionTicker.append(transactionSet,transactionLoop);
+  transactionTrack.append(transactionTicker);
+  const transactionViewport=el('div','transaction-ticker-viewport');
+  transactionViewport.append(transactionTrack);
+  const transactions=currentChain.liveFeed||[];
+  transactions.forEach(item=>{
     const row=el('div','feed-item-row');
-    row.innerHTML='<div class="feed-left"><div class="feed-circle-icon"><img src="/assets/icons/cube.svg" alt=""></div><div><div class="feed-title">#'+b.number.toLocaleString()+'</div><div class="feed-subtitle">'+(currentChain.producerLabel||'By')+' '+b.miner+'</div></div></div><div class="feed-right"><div class="feed-val">'+b.txs+' TXs</div><div class="feed-time">'+b.time+'</div></div>';
-    blockFeedList.append(row);
+    const left=el('div','feed-left');
+    const iconWrap=el('div','feed-circle-icon');
+    iconWrap.append(icon('arrows-left-right'));
+    const description=el('div','transaction-feed-description');
+    description.append(el('div','feed-title',short(item.hash||'Unknown transaction')),el('div','feed-subtitle',short(item.from||'Unknown')+' → '+short(item.to||'Unknown')));
+    left.append(iconWrap,description);
+    const right=el('div','feed-right');
+    right.append(el('div','feed-val',item.value||'Transaction'),el('div','feed-time',item.time||''));
+    row.append(left,right);
+    transactionSet.append(row);
   });
-  blocksCard.append(blocksHeader,blockFeedList);
-  triRow.append(blocksCard);
+  if(!transactions.length)transactionSet.append(el('p','project-directory-empty','No recent transactions available for this network.'));
+  if(transactions.length>1)transactionLoop.replaceChildren(...Array.from(transactionSet.children,inertTickerCopy));
+  transactionTrack.classList.toggle('ticker-active',transactions.length>1);
+  transactionTrack.style.setProperty('--ticker-duration',Math.max(18,transactions.length*5)+'s');
+  const transactionPause=tickerPauseButton(transactionTrack);
+  transactionsHeader.append(transactionPause);
+  transactionsCard.append(transactionsHeader,transactionViewport);
+  requestAnimationFrame(()=>{
+    if(transactionTrack.isConnected)transactionViewport.style.height=Math.min(260,Math.max(112,transactionSet.getBoundingClientRect().height))+'px';
+  });
 
-  // Staked Card
-  const stakedCard=el('div','bento-card');
-  const stakedHeader=el('div','bento-card-header');
-  stakedHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/lightning.svg" alt=""></div><span class="bento-card-title">'+(currentChain.securityTitle||'Staking &amp; Security')+'</span></div>'+(currentChain.securityBadge?'<span class="metric-badge-change up">'+currentChain.securityBadge+'</span>':currentChain.stakingApr?'<span class="metric-badge-change up">APR '+currentChain.stakingApr+'</span>':'');
-  
-  const stakedMetric=el('div','');
-  stakedMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+(currentChain.securityMetricValue||currentChain.totalStaked)+'</div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">'+(currentChain.securityMetricCaption||'Total value locked: '+currentChain.stakedUsd)+'</div>';
-  
-  const splineData=[28,34,31,42,39,48,45,56,52,64,59,71,68];
-  const spline=sparklineChart(splineData,{height:68,width:320,lineColor:'#818cf8'});
-  
-  const miniStats=el('div','staked-mini-stat');
-  miniStats.innerHTML='<span>Active: <strong>'+currentChain.activeAddresses.toLocaleString()+'</strong></span><span>New: <strong>'+currentChain.newAddresses.toLocaleString()+'</strong></span>';
-
-  stakedCard.append(stakedHeader,stakedMetric,spline,miniStats);
-  triRow.append(stakedCard);
-
-  // TPS Card
-  const tpsCard=el('div','bento-card');
+  const tpsCard=el('div','bento-card network-context-card');
   const tpsHeader=el('div','bento-card-header');
-  tpsHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/activity.svg" alt=""></div><span class="bento-card-title">Realtime Throughput</span></div><span class="metric-badge-change up">'+currentChain.tpsChange+'%</span>';
+  tpsHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/activity.svg" alt=""></div><span class="bento-card-title">Network throughput</span></div><span class="metric-badge-change '+(currentChain.tpsChange>=0?'up':'down')+'">'+(currentChain.tpsChange>=0?'+':'')+currentChain.tpsChange+'%</span>';
 
   const tpsMetric=el('div','');
-  tpsMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+currentChain.tps+' <span style="font-size:14px;color:var(--subtle);font-weight:600">TPS</span></div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">Cadence: '+(currentChain.sequenceCloseTimeSec?currentChain.sequenceCloseTimeSec+'s ledger close':currentChain.blockTimeSec+'s block time')+'</div>';
+  tpsMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+currentChain.tps+' <span style="font-size:14px;color:var(--subtle);font-weight:600">TPS</span></div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">'+(currentChain.mode==='live'?'Current network rate':'Sample average over the selected period')+'</div>';
   
-  const histData=[12,18,14,22,28,19,25,31,24,35,42,38,44,39,46,50,48,54,49,58,62,59,64,61,68,72,70,78,74,82];
-  const tpsHist=tpsHistogram(histData,{height:68,width:300});
+  const throughputSeries=currentChain.history.slice(-14).map(day=>day.dailyTx/86400);
+  const tpsChart=roundedBarChart(throughputSeries,{height:80});
 
   const tpsMiniStats=el('div','staked-mini-stat');
   tpsMiniStats.innerHTML='<span>Daily Tx: <strong>'+(currentChain.dailyTx/1000).toFixed(0)+'k</strong></span><span>Fee: <strong>'+feeValue+' '+feeUnit+'</strong></span>';
 
-  tpsCard.append(tpsHeader,tpsMetric,tpsHist,tpsMiniStats);
-  triRow.append(tpsCard);
-
-  container.append(triRow);
-
-  // 6. World Map Card
-  const mapCard=el('div','validator-map-card');
-  const mapTop=el('div','map-top-bar');
-  const totalVals=(currentChain.geoValidators||[]).reduce((s,v)=>s+v.count,0);
-  mapTop.innerHTML='<div class="validator-count-display"><h3>'+(currentChain.validatorMapTitle||'Global Consensus &amp; Node Topology')+'</h3><div class="val-num">'+totalVals.toLocaleString()+' <span style="font-size:14px;color:var(--subtle);font-weight:600">'+(currentChain.validatorUnit||'Nodes / Validators')+'</span></div></div><div class="leader-tag"><span class="status-dot"></span> '+(currentChain.consensusLabel||'Current block builder')+': <strong>'+(currentChain.recentBlocks?.[0]?.miner||'Consensus')+'</strong></div>';
-  
-  mapCard.append(mapTop,worldDotMap(currentChain.geoValidators));
-  container.append(mapCard);
+  tpsCard.append(tpsHeader,tpsMetric,tpsChart,tpsMiniStats);
+  contextRow.append(transactionsCard,tpsCard);
+  container.append(contextRow);
 
   const adSlot=el('aside','explore-ad-slot');
   adSlot.setAttribute('aria-label','Advertisement');

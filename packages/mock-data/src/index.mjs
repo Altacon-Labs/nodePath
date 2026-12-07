@@ -36,6 +36,11 @@ export function sampleExploreData(now=Date.now()){
       newAddresses:18700,
       tps:14.4,
       tpsChange:+2.8,
+      liveFeed:[
+        {hash:'stellar-sample-tx-1',from:'GABCD...7KLM',to:'GQWER...2XYZ',value:'120 XLM',time:'Sample · 8s ago',type:'payment'},
+        {hash:'stellar-sample-tx-2',from:'GZXCV...4ABC',to:'GASDF...9DEF',value:'84.5 USDC',time:'Sample · 19s ago',type:'payment'},
+        {hash:'stellar-sample-tx-3',from:'GPOIU...6MNB',to:'GHJKL...3QWE',value:'42 XLM',time:'Sample · 34s ago',type:'payment'}
+      ],
       recentBlocks:[
         {number:61204832,miner:'SCP quorum',txs:842,reward:'—',time:'Sample ledger'},
         {number:61204831,miner:'SCP quorum',txs:791,reward:'—',time:'Previous ledger'},
