@@ -15,7 +15,7 @@ Open http://localhost:3000. Choose **Explore sample project** for the fastest to
 
 ## Deploy on Vercel
 
-Import the repository into Vercel with the project root as the Root Directory. Keep the configured build command (`npm run build`) and output directory (`dist`); use Node.js 22 or newer. The build runs syntax checks and tests before producing the static site. The API routes run as Vercel Functions. Vercel deploys automatically from the connected Git repository; `npx vercel --prod` is also available from the repository root.
+Import the repository into Vercel with the project root as the Root Directory. Keep the configured build command (`npm run build`) and output directory (`dist`); the Next.js app is configured to build into that directory. Use Node.js 22 or newer. The build runs syntax checks and tests, and the API routes run as Vercel Functions. Vercel deploys automatically from the connected Git repository; `npx vercel --prod` is also available from the repository root.
 
 This deployment is suitable for the current demo, not for real user or business data: projects are stored in each visitor's browser, the API serves illustrative data, and the account screens do not authenticate users. Add authenticated server-side storage, real data providers, monitoring, and an appropriate privacy/security review before using it as a production service.
 
@@ -51,7 +51,7 @@ npm run worker:indexer
 npm run worker:analytics
 ~~~
 
-The production build runs syntax checks and tests, then assembles the static site in `dist/`. CI runs checks and tests on Node 22 and 24. Optional PostgreSQL: docker compose -f infrastructure/compose.yaml up -d (not used by the local journey).
+The production build runs syntax checks and tests, then writes the Next.js build to `apps/web/dist/`. CI runs checks and tests on Node 22 and 24. Optional PostgreSQL: docker compose -f infrastructure/compose.yaml up -d (not used by the local journey).
 
 ## Repository layout
 
