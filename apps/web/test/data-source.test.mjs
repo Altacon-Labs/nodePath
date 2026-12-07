@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readProject,sourceLabel} from '../public/data-source.mjs';
+import {readProject,sourceLabel} from '../src/lib/data-source.mjs';
 import {sampleProject,sampleExploreData} from '@nodepath/mock-data';
 const sample=sampleProject(),local={...sample,id:'own',source:'csv'};
 const reply=body=>async()=>({ok:true,json:async()=>body});

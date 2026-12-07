@@ -4,10 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env src/server.mjs",
-    "build": "node ../../scripts/build.mjs apps/web/dist"
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000"
   },
   "dependencies": {
-    "@nodepath/mock-data": "0.1.0"
+    "@nodepath/domain": "0.1.0",
+    "@nodepath/mock-data": "0.1.0",
+    "next": "^16.1.5",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   }
 }

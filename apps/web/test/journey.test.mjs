@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {CHAINS,DAY,projectInput,importCSV,mergeEvents,sampleProject,summary,walletRows,cohorts,validateBackup,parseCSV,filterProjectsByAge} from '../public/model.mjs';
-import {createStore} from '../public/store.mjs';
+import {CHAINS,DAY,projectInput,importCSV,mergeEvents,sampleProject,summary,walletRows,cohorts,validateBackup,parseCSV,filterProjectsByAge} from '../src/lib/model.mjs';
+import {createStore} from '../src/lib/store.mjs';
 const addr=n=>'0x'+n.toString(16).padStart(40,'0'),hash=n=>'0x'+n.toString(16).padStart(64,'0'),base=Date.parse('2025-01-01T00:00:00Z');const event=(n,day,id=day+1)=>({wallet:addr(n),hash:hash(id),timestamp:base+day*DAY});
 const p={id:'test',...projectInput(' Test ','1',addr(1)),source:'csv',events:[]},header='chain_id,contract_address,wallet_address,transaction_hash,timestamp';const row=(chain='1',contract=addr(1))=>[chain,contract,addr(2),hash(1),'2025-01-01T00:00:00Z'].join(',');
 test('project validates name, chain and contract',()=>{assert.equal(p.name,'Test');assert.equal(CHAINS.stellar,'Stellar');assert.throws(()=>projectInput('','1',addr(1)));assert.throws(()=>projectInput('X','__proto__',addr(1)));assert.throws(()=>projectInput('X','1','0x123'));const stellarContract='C'+'A'.repeat(55),stellarWallet='G'+'B'.repeat(55);const sp={id:'stellar-test',...projectInput('Stellar App','stellar',stellarContract),source:'csv',events:[]};assert.equal(sp.chainId,'stellar');assert.equal(sp.contract,stellarContract);assert.throws(()=>projectInput('Stellar App','stellar','0x123'));assert.equal(importCSV(header+'\n'+['stellar',stellarContract,stellarWallet,'a'.repeat(64),'2025-01-01T00:00:00Z'].join(','),sp).length,1);});

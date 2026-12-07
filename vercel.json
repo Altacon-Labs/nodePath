@@ -1,36 +1,6 @@
 {
-  "version": 2,
-  "buildCommand": "npm run build",
-  "outputDirectory": "dist",
-  "rewrites": [
-    { "source": "/health", "destination": "/api/health" },
-    { "source": "/v1/:path*", "destination": "/api/v1/:path*" },
-    { "source": "/sign-up", "destination": "/auth.html" },
-    { "source": "/login", "destination": "/auth.html" },
-    { "source": "/sign-in", "destination": "/auth.html" }
-  ],
-  "redirects": [
-    {
-      "source": "/assets/icons/:icon.svg",
-      "destination": "https://cdn.jsdelivr.net/npm/@phosphor-icons/core@2.1.1/assets/regular/:icon.svg",
-      "permanent": false
-    },
-    {
-      "source": "/assets/manrope-:weight.woff2",
-      "destination": "https://cdn.jsdelivr.net/npm/@fontsource/manrope@5.1.0/files/manrope-latin-:weight-normal.woff2",
-      "permanent": false
-    }
-  ],
-  "headers": [
-    {
-      "source": "/(.*)",
-      "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
-      ]
-    }
-  ]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "npm run build --workspace=@nodepath/web",
+  "outputDirectory": "apps/web/.next"
 }
