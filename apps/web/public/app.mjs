@@ -1,14 +1,15 @@
 import {button as btn,textLink as link,panel} from './ui.mjs';
 import {readProject,readExplore,sourceLabel} from './data-source.mjs';
 import {element as el,icon,emptyState,createToasts,activityChart,cohortTable,roundedBarChart,sparklineChart,tpsHistogram,worldDotMap} from './components.mjs';
-import {CHAINS,DAY,projectInput,sampleProject,importCSV,mergeEvents,summary,walletRows,cohorts,csvCell,validateBackup} from './model.mjs';
+import {CHAINS,DAY,projectInput,sampleProject,importCSV,mergeEvents,summary,walletRows,cohorts,csvCell,validateBackup,filterProjectsByAge} from './model.mjs';
 import {createStore} from './store.mjs';
 
 const store=createStore(),view=document.querySelector('#view'),picker=document.querySelector('#project-picker'),toast=createToasts(document.querySelector('#toasts'));
 const dataStates=new Map();
 let requestNumber=0;
 let days=30,filter='All',search='',cohortFilter=null,lastProject=null;
-let exploreSelectedChain='1';
+let exploreSelectedChain='stellar';
+let projectAgeFilter='all';
 let exploreMetricTab='transactions';
 let exploreDays=12;
 let exploreState=null;
@@ -20,6 +21,95 @@ function heading(title,description){view.append(el('h1','',title),el('p','page-i
 function route(hash){if(location.hash===hash)render();else location.hash=hash;}
 function download(name,text,type='text/csv'){const url=URL.createObjectURL(new Blob([text],{type})),a=el('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Download prepared.');}
 function backup(){download('nodepath-workspace.json',JSON.stringify({version:1,...store.state},null,2),'application/json');}
+function projectAgeLabel(ageDays){
+ if(!Number.isFinite(ageDays)||ageDays<0)return'—';
+ if(ageDays<30)return ageDays+'d';
+ if(ageDays<365)return Math.floor(ageDays/30.4375)+' mo';
+ const years=Math.floor(ageDays/365.25),months=Math.floor((ageDays-years*365.25)/30.4375);
+ return years+'y'+(months?' '+months+'mo':'');
+}
+function projectDetails(chainId,projectKey){
+ if(!exploreState){
+  view.append(el('div','bento-card','Loading project details…'));
+  readExplore().then(result=>{exploreState=result;render();});
+  return;
+ }
+ const network=exploreState.explore.chains[chainId];
+ const project=network?.topProtocols?.find(item=>(item.address||item.symbol||item.name)===projectKey);
+ if(!network||!project){
+  const missing=el('div','bento-card');
+  missing.append(el('h2','','Project not found'),el('p','','This project is not in the current network directory.'));
+  const back=el('a','project-back-link','Return to Explore');back.href='#explore';missing.append(back);view.append(missing);
+  return;
+ }
+ exploreSelectedChain=chainId;
+ const page=el('div','explore-container project-detail-page');
+ const back=el('a','project-back-link','← Projects on '+network.name);back.href='#explore';
+ const header=el('section','project-page-heading');
+ const identity=el('div','project-page-identity');
+ identity.append(el('span','project-row-symbol',project.symbol||project.category.slice(0,3).toUpperCase()));
+ const title=el('div','');
+ title.append(el('span','project-directory-label',network.name+' · '+project.category),el('h1','',project.name));
+ identity.append(title);
+ header.append(identity,el('span','project-directory-label',network.mode==='live'?'Indexed data':'Sample data'));
+ const growth=el('section','project-insight-section');
+ growth.append(el('h2','','Growth & activity'));
+ const growthStats=el('div','bento-row project-detail-metric-grid');
+ for(const[label,value]of [
+  ['Daily transactions',Number.isFinite(project.dailyTx)?project.dailyTx.toLocaleString():'—'],
+  ['Active wallets',Number.isFinite(project.activeWallets)?project.activeWallets.toLocaleString():'—'],
+  ['Network share',Number.isFinite(project.share)?project.share+'%':'—'],
+  ['Change',Number.isFinite(project.trend)?(project.trend>=0?'+':'')+project.trend+'%':'—']
+ ]){
+  const metric=el('section','bento-card project-detail-metric');
+  metric.append(el('span','',label),el('strong','',value));
+  growthStats.append(metric);
+ }
+ const activity=project.activityHistory||[];
+ const activityCard=el('div','bento-card project-activity-card');
+ activityCard.append(el('h3','','Daily project activity · 14 days'));
+ activityCard.append(activity.length?roundedBarChart(activity.map(day=>day.dailyTx),{height:150}):el('p','','Activity history is not connected.'));
+ growth.append(growthStats,activityCard);
+
+ const adoption=el('section','project-insight-section');
+ adoption.append(el('h2','','Acquisition & retention'));
+ const adoptionStats=el('div','bento-row project-detail-metric-grid project-adoption-grid');
+ for(const[label,value]of [
+  ['New wallets',Number.isFinite(project.newWallets)?project.newWallets.toLocaleString():'—'],
+  ['Returning wallets',Number.isFinite(project.returningWallets)?project.returningWallets.toLocaleString():'—'],
+  ['Week 1 retention',Number.isFinite(project.week1Retention)?project.week1Retention+'%':'—'],
+  ['Week 4 retention',Number.isFinite(project.week4Retention)?project.week4Retention+'%':'—']
+ ]){
+  const metric=el('section','bento-card project-detail-metric');
+  metric.append(el('span','',label),el('strong','',value));
+  adoptionStats.append(metric);
+ }
+ adoption.append(adoptionStats);
+
+ const integrations=el('section','project-insight-section');
+ integrations.append(el('h2','','Attribution & developer activity'));
+ const integrationGrid=el('div','bento-row project-integration-grid');
+ for(const[titleText,description]of [
+  ['Outreach attribution','Campaign and referral sources are not connected.'],
+  ['Developer activity','Repository activity is not connected.']
+ ]){
+  const card=el('section','bento-card project-integration-card');
+  card.append(el('h3','',titleText),el('p','',description),el('span','integration-status','Not connected'));
+  integrationGrid.append(card);
+ }
+ integrations.append(integrationGrid);
+
+ const info=el('section','bento-card project-detail-information');
+ info.append(el('h2','','Project information'));
+ const identifier=project.identifier||project.address||'Not available';
+ for(const[label,value]of [['Network',network.name],['Category',project.category],['Symbol',project.symbol||'Not available'],['Project age',projectAgeLabel(project.ageDays)],[network.id==='stellar'?'Asset / project':'Contract',identifier]]){
+  const row=el('div','project-information-row');
+  row.append(el('span','',label),el('strong','',value));
+  info.append(row);
+ }
+ page.append(back,header,growth,adoption,integrations,info);
+ view.append(page);
+}
 
 function restorePanel(){
   const c=el('div','bento-card');
@@ -150,7 +240,7 @@ function noData(p){
 async function explore(){
   if(!exploreState){
     const loadingCard=el('div','bento-card');
-    loadingCard.innerHTML='<div class="bento-card-header"><span class="bento-card-title">Connecting to ecosystem index…</span></div><p style="color:var(--muted)">Streaming telemetry across Ethereum, Base, Arbitrum &amp; Polygon.</p>';
+    loadingCard.innerHTML='<div class="bento-card-header"><span class="bento-card-title">Connecting to ecosystem index…</span></div><p style="color:var(--muted)">Loading available network and project data.</p>';
     view.append(loadingCard);
     exploreState=await readExplore();
     render();
@@ -158,15 +248,18 @@ async function explore(){
   }
 
   const data=exploreState.explore;
-  const chainId=exploreSelectedChain;
+  const chainId=data.chains[exploreSelectedChain]?exploreSelectedChain:data.defaultChainId||'1';
+  exploreSelectedChain=chainId;
   const currentChain=data.chains[chainId]||data.chains['1'];
+  const feeValue=currentChain.averageFee??currentChain.avgGasGwei;
+  const feeUnit=currentChain.feeUnit||'Gwei';
 
   const container=el('div','explore-container');
 
   // 1. Top Sleek CTA Banner
   const banner=el('div','explore-top-banner');
-  const bannerLeft=el('div','');
-  bannerLeft.innerHTML='<span class="explore-banner-badge"><img src="/assets/icons/sparkle.svg" width="13" height="13" alt="" style="filter:brightness(2)"> PROTOCOL INTELLIGENCE</span><h2>'+currentChain.name+' Ecosystem Explorer</h2><p>Public chain telemetry, block feeds and validator distribution. Ready to measure your contract? Track your protocol in 30 seconds.</p>';
+  const bannerLeft=el('div','explore-hero-copy');
+  bannerLeft.innerHTML='<span class="explore-banner-badge"><img src="/assets/icons/sparkle.svg" width="13" height="13" alt="" style="filter:brightness(2)"> ONCHAIN GROWTH INTELLIGENCE</span><h2>Growth is more than activity.</h2><p>Explore network signals, then measure wallet acquisition and retention for your own protocol.</p><div class="explore-hero-ribbon"><span>NETWORK SIGNALS</span><span>WALLET GROWTH</span><span>RETENTION</span></div>';
   const bannerBtn=el('button','track-cta-btn');
   bannerBtn.type='button';
   bannerBtn.innerHTML='<img src="/assets/icons/cube.svg" width="16" height="16" alt="" style="filter:var(--icon-filter)"> Track a project';
@@ -189,7 +282,8 @@ async function explore(){
   }
 
   const metaPills=el('div','explore-meta-pills');
-  metaPills.innerHTML='<span class="meta-tag-pill"><span class="status-dot '+(currentChain.mode==='live'?'':'mock')+'"></span><strong>#'+currentChain.latestBlock.toLocaleString()+'</strong> '+currentChain.dataFreshness+'</span><span class="meta-tag-pill">Gas: <strong>'+currentChain.avgGasGwei+' Gwei</strong></span>';
+  const freshness=currentChain.mode==='live'?currentChain.dataFreshness:'Sample data';
+  metaPills.innerHTML='<span class="meta-tag-pill"><span class="status-dot '+(currentChain.mode==='live'?'':'mock')+'"></span><strong>#'+currentChain.latestBlock.toLocaleString()+'</strong> '+freshness+'</span><span class="meta-tag-pill">Network fee: <strong>'+feeValue+' '+feeUnit+'</strong></span>';
   
   controlsBar.append(chainGroup,metaPills);
   container.append(controlsBar);
@@ -207,9 +301,9 @@ async function explore(){
   const heroPills=el('div','metric-sub-pills');
   const tabs=[
     {id:'transactions',label:'Transactions'},
-    {id:'blocks',label:'Block height'},
+    {id:'blocks',label:currentChain.sequenceTabLabel||'Block height'},
     {id:'tps',label:'TPS'},
-    {id:'gas',label:'Gas price'}
+    {id:'gas',label:currentChain.feeTabLabel||'Gas price'}
   ];
   tabs.forEach(t=>{
     const p=el('button','pill-tab'+(exploreMetricTab===t.id?' active':''));
@@ -232,16 +326,17 @@ async function explore(){
     chartData=hist.map(h=>h.dailyTx);
   }else if(exploreMetricTab==='blocks'){
     mainNumber='#'+currentChain.latestBlock.toLocaleString();
-    changeVal=currentChain.blockTimeSec+'s cad.';
+    changeVal=currentChain.sequenceCloseTimeSec?currentChain.sequenceCloseTimeSec+'s ledger close':currentChain.blockTimeSec+'s cadence';
     chartData=hist.map(h=>h.activeAddresses);
   }else if(exploreMetricTab==='tps'){
     mainNumber=currentChain.tps+' TPS';
     changeVal=(currentChain.tpsChange>=0?'+':'')+currentChain.tpsChange+'%';
     chartData=hist.map(h=>h.dailyTx/86400);
   }else if(exploreMetricTab==='gas'){
-    mainNumber=currentChain.avgGasGwei+' Gwei';
-    changeVal='-1.42%';
-    chartData=hist.map(h=>h.avgGasGwei*10);
+    mainNumber=feeValue+' '+feeUnit;
+    const feeChange=currentChain.averageFeeChange??-1.42;
+    changeVal=(feeChange>=0?'+':'')+feeChange+'%';
+    chartData=hist.map(h=>(h[currentChain.feeHistoryKey||'avgGasGwei']||0)*10);
   }
 
   const isUp=changeVal.startsWith('+');
@@ -250,35 +345,85 @@ async function explore(){
   heroCard.append(heroPills,heroMetricWrap,roundedBarChart(chartData,{height:210}));
   heroRow.append(heroCard);
 
-  // Right Bento Card: Live Transactions Stream
-  const txCard=el('div','bento-card');
-  const txHeader=el('div','bento-card-header');
-  txHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/arrows-down-up.svg" alt=""></div><span class="bento-card-title">Latest Transactions</span></div><span class="bento-card-action">View all <img src="/assets/icons/arrow-up-right.svg" width="12" height="12" alt=""></span>';
-  
-  const feedList=el('div','compact-feed-list');
-  const feedItems=currentChain.liveFeed||[];
-  feedItems.forEach(item=>{
-    const row=el('div','feed-item-row');
-    row.innerHTML='<div class="feed-left"><div class="feed-circle-icon"><img src="/assets/icons/arrows-left-right.svg" alt=""></div><div><div class="feed-title"><code>'+short(item.hash)+'</code></div><div class="feed-subtitle">'+short(item.from)+' → '+short(item.to)+'</div></div></div><div class="feed-right"><div class="feed-val">'+item.value+'</div><div class="feed-time">'+item.time+'</div></div>';
-    feedList.append(row);
-  });
-  txCard.append(txHeader,feedList);
-  heroRow.append(txCard);
+  // Project directory stays scoped to the selected network.
+  const projectCard=el('div','bento-card project-directory-card');
+  const projectHeader=el('div','bento-card-header');
+  projectHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/cube.svg" alt=""></div><span class="bento-card-title">Projects on '+currentChain.name+'</span></div>';
+  const directoryLabel=el('span','project-directory-label',currentChain.mode==='live'?'Indexed projects':'Featured sample');
+  projectHeader.append(directoryLabel);
+  const projectList=el('div','project-directory-list');
+  const projectTable=el('div','project-directory-scroll');
+  const projects=currentChain.topProtocols||[];
+  const projectToolbar=el('div','project-directory-toolbar');
+  const count=el('span','project-directory-count');
+  const ageLabel=el('label','project-age-filter-label','Project age');
+  const ageSelect=el('select','project-age-filter');
+  for(const[value,label]of [['all','All ages'],['under-1-year','Under 1 year'],['1-to-3-years','1–3 years'],['3-plus-years','3+ years']]){
+    const option=el('option','',label);option.value=value;ageSelect.append(option);
+  }
+  ageSelect.value=projectAgeFilter;
+  ageSelect.setAttribute('aria-label','Filter projects by age');
+  ageLabel.append(ageSelect);
+  projectToolbar.append(count,ageLabel);
+  const columnHeader=el('div','project-directory-column-header');
+  columnHeader.innerHTML='<span>Project</span><div class="project-row-metrics"><span>Daily tx</span><span>Active wallets</span><span>Network share</span><span>Trend</span><span>Age</span></div>';
+  function renderProjectRows(){
+    const visibleProjects=filterProjectsByAge(projects,projectAgeFilter);
+    count.textContent=visibleProjects.length+' '+(visibleProjects.length===1?'project':'projects');
+    projectList.replaceChildren();
+    for(const project of visibleProjects){
+      const row=el('a','project-directory-row');
+      row.href='#project/'+encodeURIComponent(chainId)+'/'+encodeURIComponent(project.address||project.symbol||project.name);
+      const info=el('div','project-row-info');
+      const identity=el('div','project-row-identity');
+      const symbol=el('span','project-row-symbol',project.symbol||project.category.slice(0,3).toUpperCase());
+      const name=el('strong','',project.name);
+      identity.append(symbol,name);
+      info.append(identity,el('span','project-row-category',project.category+' · '+(project.identifier||short(project.address))));
+      const metrics=el('div','project-row-metrics');
+      for(const[label,value]of [
+        ['Daily tx',Number.isFinite(project.dailyTx)?project.dailyTx.toLocaleString():'—'],
+        ['Active wallets',Number.isFinite(project.activeWallets)?project.activeWallets.toLocaleString():'—'],
+        ['Network share',Number.isFinite(project.share)?project.share+'%':'—'],
+        ['Trend',Number.isFinite(project.trend)?(project.trend>=0?'+':'')+project.trend+'%':'—'],
+        ['Age',projectAgeLabel(project.ageDays)]
+      ]){
+        const metric=el('span','project-row-metric');
+        metric.dataset.label=label;
+        metric.setAttribute('aria-label',label+': '+value);
+        metric.append(el('strong','',value));
+        metrics.append(metric);
+      }
+      row.append(info,metrics);
+      projectList.append(row);
+    }
+    if(!visibleProjects.length)projectList.append(el('p','project-directory-empty','No projects match this age filter.'));
+  }
+  ageSelect.addEventListener('change',()=>{projectAgeFilter=ageSelect.value;renderProjectRows();});
+  renderProjectRows();
+  projectTable.append(columnHeader,projectList);
+  if(projects.length){
+    projectCard.append(projectHeader);
+    projectCard.append(projectToolbar,projectTable);
+  }else{
+    projectCard.append(projectHeader,el('p','project-directory-empty','No featured projects are available for this network yet.'));
+  }
+  heroRow.append(projectCard);
 
   container.append(heroRow);
 
   // 5. Middle Bento Row (Recent Blocks + Total Staked + TPS Histogram)
   const triRow=el('div','bento-row bento-tri-grid');
 
-  // Blocks Card
+  // Recent sequence activity
   const blocksCard=el('div','bento-card');
   const blocksHeader=el('div','bento-card-header');
-  blocksHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/cube.svg" alt=""></div><span class="bento-card-title">Recent Blocks</span></div><span class="bento-card-action">All blocks <img src="/assets/icons/arrow-up-right.svg" width="12" height="12" alt=""></span>';
+  blocksHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/cube.svg" alt=""></div><span class="bento-card-title">'+(currentChain.blockListTitle||'Recent Blocks')+'</span></div>';
   const blockFeedList=el('div','compact-feed-list');
   const blocks=currentChain.recentBlocks||[];
   blocks.forEach(b=>{
     const row=el('div','feed-item-row');
-    row.innerHTML='<div class="feed-left"><div class="feed-circle-icon"><img src="/assets/icons/cube.svg" alt=""></div><div><div class="feed-title">#'+b.number.toLocaleString()+'</div><div class="feed-subtitle">By '+b.miner+'</div></div></div><div class="feed-right"><div class="feed-val">'+b.txs+' TXs</div><div class="feed-time">'+b.time+'</div></div>';
+    row.innerHTML='<div class="feed-left"><div class="feed-circle-icon"><img src="/assets/icons/cube.svg" alt=""></div><div><div class="feed-title">#'+b.number.toLocaleString()+'</div><div class="feed-subtitle">'+(currentChain.producerLabel||'By')+' '+b.miner+'</div></div></div><div class="feed-right"><div class="feed-val">'+b.txs+' TXs</div><div class="feed-time">'+b.time+'</div></div>';
     blockFeedList.append(row);
   });
   blocksCard.append(blocksHeader,blockFeedList);
@@ -287,10 +432,10 @@ async function explore(){
   // Staked Card
   const stakedCard=el('div','bento-card');
   const stakedHeader=el('div','bento-card-header');
-  stakedHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/lightning.svg" alt=""></div><span class="bento-card-title">Staking &amp; Security</span></div><span class="metric-badge-change up">APR '+currentChain.stakingApr+'</span>';
+  stakedHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/lightning.svg" alt=""></div><span class="bento-card-title">'+(currentChain.securityTitle||'Staking &amp; Security')+'</span></div>'+(currentChain.securityBadge?'<span class="metric-badge-change up">'+currentChain.securityBadge+'</span>':currentChain.stakingApr?'<span class="metric-badge-change up">APR '+currentChain.stakingApr+'</span>':'');
   
   const stakedMetric=el('div','');
-  stakedMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+currentChain.totalStaked+'</div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">Total value locked: '+currentChain.stakedUsd+'</div>';
+  stakedMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+(currentChain.securityMetricValue||currentChain.totalStaked)+'</div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">'+(currentChain.securityMetricCaption||'Total value locked: '+currentChain.stakedUsd)+'</div>';
   
   const splineData=[28,34,31,42,39,48,45,56,52,64,59,71,68];
   const spline=sparklineChart(splineData,{height:68,width:320,lineColor:'#818cf8'});
@@ -307,13 +452,13 @@ async function explore(){
   tpsHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/activity.svg" alt=""></div><span class="bento-card-title">Realtime Throughput</span></div><span class="metric-badge-change up">'+currentChain.tpsChange+'%</span>';
 
   const tpsMetric=el('div','');
-  tpsMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+currentChain.tps+' <span style="font-size:14px;color:var(--subtle);font-weight:600">TPS</span></div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">Cadence: '+currentChain.blockTimeSec+'s block time</div>';
+  tpsMetric.innerHTML='<div style="font-size:26px;font-weight:800;color:var(--text);margin:8px 0 2px">'+currentChain.tps+' <span style="font-size:14px;color:var(--subtle);font-weight:600">TPS</span></div><div style="font-size:11px;color:var(--subtle);margin-bottom:12px">Cadence: '+(currentChain.sequenceCloseTimeSec?currentChain.sequenceCloseTimeSec+'s ledger close':currentChain.blockTimeSec+'s block time')+'</div>';
   
   const histData=[12,18,14,22,28,19,25,31,24,35,42,38,44,39,46,50,48,54,49,58,62,59,64,61,68,72,70,78,74,82];
   const tpsHist=tpsHistogram(histData,{height:68,width:300});
 
   const tpsMiniStats=el('div','staked-mini-stat');
-  tpsMiniStats.innerHTML='<span>Daily Tx: <strong>'+(currentChain.dailyTx/1000).toFixed(0)+'k</strong></span><span>Gas: <strong>'+currentChain.avgGasGwei+' Gwei</strong></span>';
+  tpsMiniStats.innerHTML='<span>Daily Tx: <strong>'+(currentChain.dailyTx/1000).toFixed(0)+'k</strong></span><span>Fee: <strong>'+feeValue+' '+feeUnit+'</strong></span>';
 
   tpsCard.append(tpsHeader,tpsMetric,tpsHist,tpsMiniStats);
   triRow.append(tpsCard);
@@ -324,25 +469,16 @@ async function explore(){
   const mapCard=el('div','validator-map-card');
   const mapTop=el('div','map-top-bar');
   const totalVals=(currentChain.geoValidators||[]).reduce((s,v)=>s+v.count,0);
-  mapTop.innerHTML='<div class="validator-count-display"><h3>Global Consensus &amp; Node Topology</h3><div class="val-num">'+totalVals.toLocaleString()+' <span style="font-size:14px;color:var(--subtle);font-weight:600">Nodes / Validators</span></div></div><div class="leader-tag"><span class="status-dot"></span> Current block builder: <strong>'+(currentChain.recentBlocks?.[0]?.miner||'Consensus')+'</strong></div>';
+  mapTop.innerHTML='<div class="validator-count-display"><h3>'+(currentChain.validatorMapTitle||'Global Consensus &amp; Node Topology')+'</h3><div class="val-num">'+totalVals.toLocaleString()+' <span style="font-size:14px;color:var(--subtle);font-weight:600">'+(currentChain.validatorUnit||'Nodes / Validators')+'</span></div></div><div class="leader-tag"><span class="status-dot"></span> '+(currentChain.consensusLabel||'Current block builder')+': <strong>'+(currentChain.recentBlocks?.[0]?.miner||'Consensus')+'</strong></div>';
   
   mapCard.append(mapTop,worldDotMap(currentChain.geoValidators));
   container.append(mapCard);
 
-  // 7. Protocols Matrix Card
-  const protoCard=el('div','bento-card');
-  const protoHeader=el('div','bento-card-header');
-  protoHeader.innerHTML='<div class="card-header-left"><div class="card-icon-badge"><img src="/assets/icons/chart-bar.svg" alt=""></div><span class="bento-card-title">Leading Smart Contracts &amp; Market Share</span></div><span class="hero-metric-sub">'+currentChain.name+' Mainnet</span>';
-  
-  const protoGrid=el('div','protocols-compact-grid');
-  (currentChain.topProtocols||[]).forEach(p=>{
-    const mini=el('div','protocol-mini-card');
-    const trendIsUp=(p.trend||0)>=0;
-    mini.innerHTML='<div class="proto-head"><strong>'+p.name+'</strong><span class="proto-cat-tag">'+p.category+'</span></div><div class="proto-tx-row"><span>Daily Tx</span><span>'+p.dailyTx.toLocaleString()+'</span></div><div class="proto-share-bar"><div class="proto-share-fill" style="width:'+Math.min(100,p.share*4)+'%"></div></div><div class="proto-tx-row"><span style="color:var(--subtle);font-family:monospace">'+short(p.address)+'</span><span class="metric-badge-change '+(trendIsUp?'up':'down')+'" style="font-size:10px;padding:1px 5px">'+(trendIsUp?'+':'')+p.trend+'%</span></div>';
-    protoGrid.append(mini);
-  });
-  protoCard.append(protoHeader,protoGrid);
-  container.append(protoCard);
+  const adSlot=el('aside','explore-ad-slot');
+  adSlot.setAttribute('aria-label','Advertisement');
+  adSlot.dataset.adSlot='explore-footer';
+  adSlot.innerHTML='<span class="explore-ad-label">ADVERTISEMENT</span><span class="explore-ad-copy">Sponsored placement</span>';
+  container.append(adSlot);
 
   view.append(container);
 }
@@ -385,7 +521,7 @@ function overview(p){
   h2.querySelector('button').addEventListener('click',()=>{filter='New';search='';cohortFilter=null;route('#wallets');});
   const v2=el('div','hero-metric-wrap');
   v2.innerHTML='<div class="hero-metric-val"><span>'+m.newWallets.toLocaleString()+'</span><span class="metric-badge-change up">'+Math.round((m.newWallets/Math.max(1,m.active))*100)+'% share</span></div><div class="hero-metric-sub">First observed interaction with contract</div>';
-  c2.append(h2,v2,sparklineChart(m.series.map(v=>Math.round(v*0.2)).slice(-14),{height:60,width:260,lineColor:'#38bdf8'}));
+  c2.append(h2,v2,sparklineChart(m.newSeries.slice(-14),{height:60,width:260,lineColor:'#38bdf8'}));
   triGrid.append(c2);
 
   // Card 3: Returning Wallets
@@ -395,7 +531,7 @@ function overview(p){
   h3.querySelector('button').addEventListener('click',()=>{route('#retention');});
   const v3=el('div','hero-metric-wrap');
   v3.innerHTML='<div class="hero-metric-val"><span>'+m.returning.toLocaleString()+'</span><span class="metric-badge-change '+(m.returning>0?'up':'down')+'">'+Math.round((m.returning/Math.max(1,m.active))*100)+'% rate</span></div><div class="hero-metric-sub">Observed earlier and recurring in this window</div>';
-  c3.append(h3,v3,sparklineChart(m.series.map(v=>Math.round(v*0.8)).slice(-14),{height:60,width:260,lineColor:'#a855f7'}));
+  c3.append(h3,v3,sparklineChart(m.returningSeries.slice(-14),{height:60,width:260,lineColor:'#a855f7'}));
   triGrid.append(c3);
 
   container.append(triGrid);
@@ -575,10 +711,14 @@ function retention(p){
 
   // --- Summary stat cards row ---
   if(rows.length){
-    const week1rates=rows.map(r=>r.retention[1]).filter(v=>v!==null);
-    const avgW1=week1rates.length?Math.round(week1rates.reduce((a,b)=>a+b,0)/week1rates.length):0;
-    const week4rates=rows.map(r=>r.retention[4]).filter(v=>v!==null);
-    const avgW4=week4rates.length?Math.round(week4rates.reduce((a,b)=>a+b,0)/week4rates.length):0;
+    const weightedRetention=week=>{
+      const mature=rows.filter(row=>row.retainedCounts[week]!==null);
+      const wallets=mature.reduce((sum,row)=>sum+row.wallets,0);
+      const retained=mature.reduce((sum,row)=>sum+row.retainedCounts[week],0);
+      return wallets?Math.round(100*retained/wallets):0;
+    };
+    const avgW1=weightedRetention(1);
+    const avgW4=weightedRetention(4);
     const totalCohortWallets=rows.reduce((s,r)=>s+r.wallets,0);
 
     const statGrid=el('div','bento-row bento-tri-grid');
@@ -925,6 +1065,10 @@ function render(){
   }else if(page==='create'){
     create();
     document.title='Track a project · NodePath';
+  }else if(page.startsWith('project/')){
+    const[,chainId,projectKey]=page.split('/');
+    projectDetails(decodeURIComponent(chainId||''),decodeURIComponent(projectKey||''));
+    document.title='Project · NodePath';
   }else if(page==='settings'){
     settings(p);
     document.title=(p?p.name+' · ':'')+'Settings · NodePath';

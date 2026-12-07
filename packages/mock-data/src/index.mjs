@@ -6,6 +6,59 @@ export function sampleExploreData(now=Date.now()){
   const end=Math.floor(now/DAY)*DAY;
   const days=30;
   const chains={
+    stellar:{
+      id:'stellar',
+      name:'Stellar',
+      symbol:'XLM',
+      latestBlock:61204832,
+      sequenceCloseTimeSec:5.2,
+      sequenceTabLabel:'Ledger sequence',
+      feeTabLabel:'Average fee',
+      blockListTitle:'Recent Ledgers',
+      producerLabel:'Confirmed by',
+      validatorMapTitle:'Stellar Consensus Protocol',
+      validatorUnit:'sample validators',
+      consensusLabel:'Consensus network',
+      securityTitle:'Network participation',
+      securityBadge:'Stellar Consensus Protocol',
+      securityMetricValue:'Federated agreement',
+      securityMetricCaption:'Consensus without proof-of-stake mining',
+      averageFee:100,
+      averageFeeChange:-0.8,
+      feeUnit:'stroops',
+      feeHistoryKey:'avgFeeStroops',
+      dataFreshness:'Sample data',
+      mode:'mock',
+      provenance:'Illustrative Stellar network sample',
+      dailyTx:1248000,
+      dailyTxChange:+4.6,
+      activeAddresses:148200,
+      newAddresses:18700,
+      tps:14.4,
+      tpsChange:+2.8,
+      recentBlocks:[
+        {number:61204832,miner:'SCP quorum',txs:842,reward:'—',time:'Sample ledger'},
+        {number:61204831,miner:'SCP quorum',txs:791,reward:'—',time:'Previous ledger'},
+        {number:61204830,miner:'SCP quorum',txs:904,reward:'—',time:'Earlier ledger'}
+      ],
+      geoValidators:[
+        {region:'North America',count:42,lat:38,lng:-97,active:true},
+        {region:'Europe',count:31,lat:51,lng:10,active:true},
+        {region:'Asia Pacific',count:18,lat:35,lng:139,active:true}
+      ],
+      topProtocols:[
+        {name:'Stellar USDC',symbol:'USDC',identifier:'USDC asset · Stellar',category:'Stablecoin',dailyTx:284000,activeWallets:61400,share:22.8,trend:+4.1,ageDays:3500},
+        {name:'Soroban DeFi',symbol:'SORO',identifier:'Soroban app',category:'DeFi',dailyTx:126000,activeWallets:24800,share:10.1,trend:+8.7,ageDays:730},
+        {name:'Stellar Payments',symbol:'PAY',identifier:'Stellar payment app',category:'Payments',dailyTx:98000,activeWallets:35200,share:7.9,trend:+2.6,ageDays:4200}
+      ],
+      history:Array.from({length:days},(_,i)=>({
+        timestamp:end-(days-1-i)*DAY,
+        dailyTx:Math.round(1150000+Math.sin(i*.5)*95000+((i*71)%60000)),
+        activeAddresses:Math.round(135000+Math.sin(i*.45)*12000+((i*23)%9000)),
+        newAddresses:Math.round(16000+Math.cos(i*.4)*2500+((i*17)%1800)),
+        avgFeeStroops:100
+      }))
+    },
     '1':{
       id:'1',
       name:'Ethereum',
@@ -49,10 +102,10 @@ export function sampleExploreData(now=Date.now()){
         {region:'Oceania',count:280,lat:-25,lng:133,active:false}
       ],
       topProtocols:[
-        {name:'Uniswap V3',address:'0x1f9840a85d5af5bf1d1762f925bdaddc4201f984',category:'DEX',dailyTx:248500,share:21.0,trend:+4.2},
-        {name:'Tether USD',address:'0xdac17f958d2ee523a2206206994597c13d831ec7',category:'Stablecoin',dailyTx:192400,share:16.3,trend:+1.8},
-        {name:'Aave V3',address:'0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2',category:'Lending',dailyTx:84100,share:7.1,trend:-0.5},
-        {name:'OpenSea Seaport',address:'0x00000000000000adc04c56bf30ac9d3c0aaf14dc',category:'NFT',dailyTx:46200,share:3.9,trend:-2.1}
+        {name:'Uniswap V3',symbol:'UNI V3',address:'0x1f9840a85d5af5bf1d1762f925bdaddc4201f984',category:'DEX',dailyTx:248500,activeWallets:152300,share:21.0,trend:+4.2,ageDays:2100},
+        {name:'Tether USD',symbol:'USDT',address:'0xdac17f958d2ee523a2206206994597c13d831ec7',category:'Stablecoin',dailyTx:192400,activeWallets:196800,share:16.3,trend:+1.8,ageDays:4400},
+        {name:'Aave V3',symbol:'AAVE',address:'0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2',category:'Lending',dailyTx:84100,activeWallets:28400,share:7.1,trend:-0.5,ageDays:1900},
+        {name:'OpenSea Seaport',symbol:'SEAPORT',address:'0x00000000000000adc04c56bf30ac9d3c0aaf14dc',category:'NFT',dailyTx:46200,activeWallets:12600,share:3.9,trend:-2.1,ageDays:1850}
       ],
       history:Array.from({length:days},(_,i)=>{
         const t=end-(days-1-i)*DAY;
@@ -103,10 +156,10 @@ export function sampleExploreData(now=Date.now()){
         {region:'Asia',count:450,lat:35,lng:139,active:true}
       ],
       topProtocols:[
-        {name:'Aerodrome Finance',address:'0x940181a94a35a4569e4529a3cdfb74e38fd98631',category:'DEX',dailyTx:684000,share:19.8,trend:+11.4},
-        {name:'USD Base Coin',address:'0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',category:'Stablecoin',dailyTx:520000,share:15.1,trend:+4.5},
-        {name:'Virtuals Protocol',address:'0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b',category:'AI / Agent',dailyTx:310000,share:9.0,trend:+18.2},
-        {name:'Friend.tech V2',address:'0xcf205808ed36593aa40a44f10c79743073f566f2',category:'Social',dailyTx:142000,share:4.1,trend:-3.4}
+        {name:'Aerodrome Finance',symbol:'AERO',address:'0x940181a94a35a4569e4529a3cdfb74e38fd98631',category:'DEX',dailyTx:684000,activeWallets:182000,share:19.8,trend:+11.4,ageDays:680},
+        {name:'USD Base Coin',symbol:'USDC',address:'0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',category:'Stablecoin',dailyTx:520000,activeWallets:104000,share:15.1,trend:+4.5,ageDays:700},
+        {name:'Virtuals Protocol',symbol:'VIRTUAL',address:'0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b',category:'AI / Agent',dailyTx:310000,activeWallets:97000,share:9.0,trend:+18.2,ageDays:420},
+        {name:'Friend.tech V2',symbol:'FRIEND',address:'0xcf205808ed36593aa40a44f10c79743073f566f2',category:'Social',dailyTx:142000,activeWallets:38000,share:4.1,trend:-3.4,ageDays:260}
       ],
       history:Array.from({length:days},(_,i)=>{
         const t=end-(days-1-i)*DAY;
@@ -153,9 +206,9 @@ export function sampleExploreData(now=Date.now()){
         {region:'Global Rollup Nodes',count:1240,lat:30,lng:0,active:true}
       ],
       topProtocols:[
-        {name:'GMX V2',address:'0x479e4b71170296ec53399bc2fe052aaad2e95a60',category:'Perpetuals',dailyTx:295000,share:16.2,trend:+2.3},
-        {name:'Camelot DEX',address:'0xc873fAe06718207567cCd19C4b9ec1A7f12C59D9',category:'DEX',dailyTx:241000,share:13.2,trend:+0.9},
-        {name:'Arbitrum Bridge',address:'0x8315177ab297ba92a06095166a18d17424237898',category:'Bridge',dailyTx:118000,share:6.5,trend:-1.2}
+        {name:'GMX V2',symbol:'GMX',address:'0x479e4b71170296ec53399bc2fe052aaad2e95a60',category:'Perpetuals',dailyTx:295000,activeWallets:64000,share:16.2,trend:+2.3,ageDays:1200},
+        {name:'Camelot DEX',symbol:'GRAIL',address:'0xc873fAe06718207567cCd19C4b9ec1A7f12C59D9',category:'DEX',dailyTx:241000,activeWallets:44000,share:13.2,trend:+0.9,ageDays:1300},
+        {name:'Arbitrum Bridge',symbol:'BRIDGE',address:'0x8315177ab297ba92a06095166a18d17424237898',category:'Bridge',dailyTx:118000,activeWallets:19000,share:6.5,trend:-1.2,ageDays:1700}
       ],
       history:Array.from({length:days},(_,i)=>{
         const t=end-(days-1-i)*DAY;
@@ -202,9 +255,9 @@ export function sampleExploreData(now=Date.now()){
         {region:'Global PoS Validators',count:105,lat:20,lng:10,active:true}
       ],
       topProtocols:[
-        {name:'QuickSwap',address:'0x5757371414417b8c6caad45baef941abc7d3ab32',category:'DEX',dailyTx:410000,share:14.2,trend:+5.4},
-        {name:'Polymarket CTF',address:'0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E',category:'Predictions',dailyTx:380000,share:13.1,trend:+14.8},
-        {name:'USDC (PoS)',address:'0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',category:'Stablecoin',dailyTx:310000,share:10.7,trend:+2.1}
+        {name:'QuickSwap',symbol:'QUICK',address:'0x5757371414417b8c6caad45baef941abc7d3ab32',category:'DEX',dailyTx:410000,activeWallets:94000,share:14.2,trend:+5.4,ageDays:1900},
+        {name:'Polymarket CTF',symbol:'POLY',address:'0x4bFb41d5B3570DeFd03C39a9A4D8dE6Bd8B8982E',category:'Predictions',dailyTx:380000,activeWallets:56000,share:13.1,trend:+14.8,ageDays:550},
+        {name:'USDC (PoS)',symbol:'USDC',address:'0x3c499c542cef5e3811e1192ce70d8cc03d5c3359',category:'Stablecoin',dailyTx:310000,activeWallets:71000,share:10.7,trend:+2.1,ageDays:800}
       ],
       history:Array.from({length:days},(_,i)=>{
         const t=end-(days-1-i)*DAY;
@@ -218,5 +271,22 @@ export function sampleExploreData(now=Date.now()){
       })
     }
   };
-  return{chains,defaultChainId:'1',updatedAt:new Date(now).toISOString()};
+  for(const chain of Object.values(chains)){
+    chain.topProtocols=chain.topProtocols.map((project,index)=>{
+      const newWallets=Math.round(project.activeWallets*(0.18+index*0.02));
+      return{
+        ...project,
+        newWallets,
+        returningWallets:project.activeWallets-newWallets,
+        week1Retention:22+index*4,
+        week4Retention:8+index*3,
+        activityHistory:Array.from({length:14},(_,day)=>({
+          timestamp:end-(13-day)*DAY,
+          dailyTx:Math.round(project.dailyTx*(0.84+day*0.012+Math.sin((day+1)*(index+1)*0.45)*0.035)),
+          activeWallets:Math.round(project.activeWallets*(0.72+day*0.014+Math.cos((day+1)*(index+2)*0.35)*0.04))
+        }))
+      };
+    });
+  }
+  return{chains,defaultChainId:'stellar',updatedAt:new Date(now).toISOString()};
 }

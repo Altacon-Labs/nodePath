@@ -17,7 +17,7 @@
     "dev:api": "npm run dev --workspace=@nodepath/api",
     "check": "node scripts/check.mjs",
     "test": "node --test",
-    "build": "npm run check",
+    "build": "npm run check && npm test && node scripts/build.mjs",
     "worker:indexer": "npm run start --workspace=@nodepath/indexer",
     "worker:analytics": "npm run start --workspace=@nodepath/analytics"
   }
