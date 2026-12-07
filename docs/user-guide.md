@@ -13,6 +13,10 @@ Open http://localhost:3000. The welcome screen asks what project you want to und
 5. Open Retention. Unavailable cells are immature observations, not zero retention. Inspect a cohort to see its wallets over the full imported history.
 6. Export matching wallets or retention results as CSV.
 
+The public network browser includes a Stellar sample alongside EVM networks. Its featured project statistics are illustrative sample data. Creating a tracked project and importing transaction CSVs currently supports Ethereum, Base, Arbitrum and Polygon only; Stellar project ingestion is not implemented yet.
+
+Selecting a featured project opens its project dashboard with activity, acquisition and retention metrics plus project information. Those dashboard values are illustrative for sample projects. Outreach attribution and developer repository metrics show as not connected until their data integrations are implemented.
+
 ## Create your project
 
 1. Click Create a project. Enter a name, select Ethereum/Base/Arbitrum/Polygon and enter an EVM contract address.
