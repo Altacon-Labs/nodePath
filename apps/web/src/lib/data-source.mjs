@@ -30,7 +30,7 @@ export async function readProject(project, {fetcher = globalThis.fetch, timeout 
   try {
     body = await response.json();
     if (body.version !== 1 || !['mock', 'live'].includes(body.mode) || body.project?.id !== project.id) throw Error();
-    if (project.id !== 'sample' && (body.mode !== 'live' || body.project.chainId !== project.chainId || body.project.contract?.toLowerCase() !== project.contract)) {
+    if (project.id !== 'sample' && (body.mode !== 'live' || body.project.chainId !== project.chainId || body.project.contract?.toLowerCase() !== project.contract?.toLowerCase())) {
       throw Error();
     }
     const source = body.mode === 'mock' ? 'sample' : 'backend';
