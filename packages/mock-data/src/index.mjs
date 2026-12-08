@@ -1,6 +1,8 @@
 // One shared deterministic fixture generator for browser fallback and demo API.
 const DAY=86400000;
-export function sampleProject(now=Date.now()){const end=Math.floor(now/DAY)*DAY,events=[];let serial=0;for(let n=1;n<=72;n++){const wallet='0x'+n.toString(16).padStart(40,'0'),first=end-(55-n%28)*DAY+43200000;for(let day=0;day<56;day++){const timestamp=first+day*DAY;if(timestamp>=end)break;if(day===0||day%(n%5+2)===0)events.push({wallet,hash:'0x'+(++serial).toString(16).padStart(64,'0'),timestamp});}}return{id:'sample',name:'Atlas Protocol · sample',chainId:'1',contract:'0x'+'1'.repeat(40),source:'sample',events:events.sort((a,b)=>a.timestamp-b.timestamp)};}
+const BASE32='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+function stellarStrKey(prefix,serial){let v=serial,encoded='';for(let i=0;i<12;i++){encoded=BASE32[v%32]+encoded;v=Math.floor(v/32);}return prefix+encoded.padStart(55,'A');}
+export function sampleProject(now=Date.now()){const end=Math.floor(now/DAY)*DAY,events=[];let serial=0;for(let n=1;n<=72;n++){const wallet=stellarStrKey('G',n),first=end-(55-n%28)*DAY+43200000;for(let day=0;day<56;day++){const timestamp=first+day*DAY;if(timestamp>=end)break;if(day===0||day%(n%5+2)===0)events.push({wallet,hash:(++serial).toString(16).padStart(64,'0'),timestamp});}}return{id:'sample',name:'Atlas Protocol · Stellar',chainId:'stellar',contract:'CATLASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',source:'sample',events:events.sort((a,b)=>a.timestamp-b.timestamp)};}
 
 export function sampleExploreData(now=Date.now()){
   const end=Math.floor(now/DAY)*DAY;
@@ -54,6 +56,7 @@ export function sampleExploreData(now=Date.now()){
       topProtocols:[
         {name:'Stellar USDC',symbol:'USDC',identifier:'USDC asset · Stellar',category:'Stablecoin',dailyTx:284000,activeWallets:61400,share:22.8,trend:+4.1,ageDays:3500},
         {name:'Soroban DeFi',symbol:'SORO',identifier:'Soroban app',category:'DeFi',dailyTx:126000,activeWallets:24800,share:10.1,trend:+8.7,ageDays:730},
+        {name:'Atlas Protocol',symbol:'ATLAS',address:'CATLASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',identifier:'Soroban contract · Stellar',category:'DeFi',dailyTx:84500,activeWallets:19200,share:6.8,trend:+12.4,ageDays:180},
         {name:'Stellar Payments',symbol:'PAY',identifier:'Stellar payment app',category:'Payments',dailyTx:98000,activeWallets:35200,share:7.9,trend:+2.6,ageDays:4200}
       ],
       history:Array.from({length:days},(_,i)=>({

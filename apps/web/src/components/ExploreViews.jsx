@@ -167,7 +167,7 @@ export function ExploreView({
 
   const feeValue = currentChain.averageFee ?? currentChain.avgGasGwei;
   const feeUnit = currentChain.feeUnit || 'Gwei';
-  const freshness = currentChain.mode === 'live' ? currentChain.dataFreshness : 'Sample data';
+  const freshness = currentChain.mode === 'live' ? currentChain.dataFreshness : null;
   const hist = (currentChain.history || []).slice(-exploreDays);
 
   let mainNumber = '0';
@@ -245,7 +245,8 @@ export function ExploreView({
         <div className="explore-meta-pills">
           <span className="meta-tag-pill">
             <span className={`status-dot${currentChain.mode === 'live' ? '' : ' mock'}`} />
-            <strong>#{currentChain.latestBlock.toLocaleString()}</strong> {freshness}
+            <strong>#{currentChain.latestBlock.toLocaleString()}</strong>
+            {freshness ? ` ${freshness}` : null}
           </span>
           <span className="meta-tag-pill">
             Network fee: <strong>{feeValue} {feeUnit}</strong>

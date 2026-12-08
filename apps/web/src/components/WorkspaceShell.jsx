@@ -47,6 +47,7 @@ export function WorkspaceShell() {
   const [dataStates, setDataStates] = useState(() => new Map());
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [calloutDismissed, setCalloutDismissed] = useState(false);
 
   const commitStore = useCallback(next => {
     if (!storeRef.current) return;
@@ -110,6 +111,9 @@ export function WorkspaceShell() {
       if (localStorage.getItem('nodepath-sidebar-collapsed') === 'true') {
         setSidebarCollapsed(true);
       }
+      if (localStorage.getItem('nodepath-sidebar-callout-dismissed') === 'true') {
+        setCalloutDismissed(true);
+      }
     } catch {}
 
     readExplore().then(result => setExploreState(result));
@@ -156,6 +160,13 @@ export function WorkspaceShell() {
       } catch {}
       return next;
     });
+  };
+
+  const dismissCallout = () => {
+    setCalloutDismissed(true);
+    try {
+      localStorage.setItem('nodepath-sidebar-callout-dismissed', 'true');
+    } catch {}
   };
 
   const isExploreRoute =
@@ -470,18 +481,42 @@ export function WorkspaceShell() {
             </nav>
           </div>
 
-          <div className="sidebar-note">
-            <span>Understand lasting growth.</span>
-            <p>Explore ecosystem trends first, then measure your protocol&apos;s retention.</p>
-          </div>
+          <div className="sidebar-footer">
+            {!calloutDismissed ? (
+              <div className="sidebar-note">
+                <div className="sidebar-note-header">
+                  <div className="sidebar-note-title-group">
+                    <span className="sidebar-note-title">Growth Cohorts</span>
+                    <span className="sidebar-note-badge">Local</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="sidebar-note-close"
+                    aria-label="Dismiss tip"
+                    onClick={dismissCallout}
+                  >
+                    <img src="/assets/icons/x.svg" alt="" aria-hidden="true" width={13} height={13} />
+                  </button>
+                </div>
+                <p>Measure wallet acquisition and weekly retention for your Stellar or EVM protocol.</p>
+                <button
+                  type="button"
+                  className="sidebar-note-cta"
+                  onClick={() => navigate(activeProject && !activeProject.events.length ? '#data' : '#create')}
+                >
+                  {activeProject && !activeProject.events.length ? 'Import CSV' : 'Track a project'}
+                </button>
+              </div>
+            ) : null}
 
-          <div className="sidebar-profile-card">
-            <div className="profile-avatar">
-              <img src="/assets/icons/user-circle.svg" alt="" aria-hidden="true" width={28} height={28} />
-            </div>
-            <div className="profile-info">
-              <span className="profile-title">Guest Workspace</span>
-              <span className="profile-subtitle">Local demo · no sync</span>
+            <div className="sidebar-profile-card">
+              <div className="profile-avatar">
+                <img src="/assets/icons/user-circle.svg" alt="" aria-hidden="true" width={28} height={28} />
+              </div>
+              <div className="profile-info">
+                <span className="profile-title">Guest Workspace</span>
+                <span className="profile-subtitle">Local demo · no sync</span>
+              </div>
             </div>
           </div>
         </aside>
@@ -517,8 +552,8 @@ export function WorkspaceShell() {
 
           <footer className="journey-footer">
             <p>
-              Stored in this browser. Export a backup before clearing browser data. Active addresses represent active
-              accounts and not unique individuals.
+              NodePath · Onchain Growth &amp; Retention Intelligence. Active addresses represent distinct onchain
+              accounts over the selected UTC window.
             </p>
             <p id="storage-status" role="status">
               {persistent
