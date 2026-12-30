@@ -3,10 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": "./src/engine.ts",
   "scripts": {
-    "start": "node --env-file-if-exists=../../.env src/index.mjs"
+    "start": "node --env-file-if-exists=../../.env src/index.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@nodepath/domain": "0.1.0"
+    "@nodepath/database": "0.1.0",
+    "@nodepath/domain": "0.1.0",
+    "@nodepath/stellar-client": "0.1.0"
   }
 }
