@@ -1,6 +1,6 @@
 # NodePath Development Status
 
-**Last audited:** Build 02 — Stellar Network Connectivity (`packages/stellar-client`)
+**Last audited:** Build 03 — Database & Persistence (`infrastructure/database`)
 
 This document provides an accurate, honest snapshot of what is **implemented**, **partially implemented**, and **not yet implemented** in `Altacon-Labs/nodePath`.
 
@@ -29,7 +29,7 @@ All baseline checks pass on the current codebase:
 | **Frontend UI (`apps/web`)** | **Partially Implemented** | Next.js 16 App Router UI (`ExploreView`, `AllProjectsView`, `AllTransactionsView`, `ProjectDetailView`, `OverviewView`, `WalletsView`, `RetentionView`, `DataSourcesView`, `SettingsView`), local CSV import, JSON backup/restore, skeletons, theme toggle | Live `/api/v1/*` backend data integration (Builds 07–08); interactive Explore search & auth sessions |
 | **HTTP API (`apps/api`, `apps/web/src/app/v1/*`)** | **Partially Implemented (Demo/Duplicated)** | `/health`, `/v1/explore`, `/v1/projects/sample`, `/v1/overview`, `/v1/wallets/:address` returning mock fixtures | Unified canonical service layer, real DB-backed `/api/v1/*` endpoints, rate limiting, OpenAPI spec (Build 06) |
 | **Stellar / Soroban Clients (`packages/stellar-client`)** | **Implemented (Build 02)** | Typed Horizon & Soroban RPC clients (`getAccount`, `getAccountTransactions`, `getAccountOperations`, `getAssets`, `getLedgers`, `paginate`, `getHealth`, `getLatestLedger`, `getContractData`, `getEvents`, `getTransactions`, `simulateTransaction`), Mainnet/Testnet config, timeouts, `429`/exponential-backoff retries, structured errors, unit tests | Wiring into indexer workers & live API endpoints (Builds 04–06) |
-| **PostgreSQL Persistence** | **Not Implemented** | Local Docker Compose (`infrastructure/compose.yaml`) only | SQL schema, migrations, checkpoints, repository layer (Build 03) |
+| **PostgreSQL Persistence (`infrastructure/database`)** | **Implemented (Build 03)** | PostgreSQL schema (`001_initial.sql`), transactional up/down migrator with SHA-256 checksums, `config/index.ts` (`resolveDatabaseConfig`, `createPgPool`, `withTransaction`), idempotent repositories (`ON CONFLICT`), seeds, unit tests | Installing `pg` driver & wiring into indexer/analytics workers (Builds 04–05) |
 | **Indexer & Analytics Workers** | **Not Implemented (Stubs)** | Single-line dry-run fixtures in `workers/indexer` & `workers/analytics` | Real Horizon/Soroban ingestion, backfill, recovery, and cohort aggregation (Builds 04–05) |
 | **Developer SDK (`packages/sdk`)** | **Partially Implemented (Stub)** | Minimal 6-line `createClient` (`overview`, `wallet`) | Typed `NodePathClient`, contract/account/analytics methods, developer portal (Build 09) |
 | **Auth, RBAC & Monitoring** | **Not Implemented** | UI preview routes (`/sign-up`, `/login`, `/sign-in`) only | Real sessions, hashed API keys, tenant isolation, operational telemetry (Builds 10–11) |
