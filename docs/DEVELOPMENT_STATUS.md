@@ -1,6 +1,6 @@
 # NodePath Development Status
 
-**Last audited:** Build 04 — Stellar Indexing Engine (`workers/indexer`)
+**Last audited:** Build 05 — Analytics Engine (`packages/analytics` & `workers/analytics`)
 
 This document provides an accurate, honest snapshot of what is **implemented**, **partially implemented**, and **not yet implemented** in `Altacon-Labs/nodePath`.
 
@@ -31,7 +31,7 @@ All baseline checks pass on the current codebase:
 | **Stellar / Soroban Clients (`packages/stellar-client`)** | **Implemented (Build 02)** | Typed Horizon & Soroban RPC clients (`getAccount`, `getAccountTransactions`, `getAccountOperations`, `getAssets`, `getLedgers`, `paginate`, `getHealth`, `getLatestLedger`, `getContractData`, `getEvents`, `getTransactions`, `simulateTransaction`), Mainnet/Testnet config, timeouts, `429`/exponential-backoff retries, structured errors, unit tests | Wiring into indexer workers & live API endpoints (Builds 04–06) |
 | **PostgreSQL Persistence (`infrastructure/database`)** | **Implemented (Build 03)** | PostgreSQL schema (`001_initial.sql`), transactional up/down migrator with SHA-256 checksums, `config/index.ts` (`resolveDatabaseConfig`, `createPgPool`, `withTransaction`), idempotent repositories (`ON CONFLICT`), seeds, unit tests | Installing `pg` driver & wiring into indexer/analytics workers (Builds 04–05) |
 | **Indexer Worker (`workers/indexer`)** | **Implemented (Build 04)** | Modular Stellar indexer (`sources`, `collectors`, `normalizers`, `checkpoint`, `processors`, `backfill`, `recovery`, `engine.ts`) with lag/gap detection, retry recovery, and dry-run CLI fallback when `DATABASE_URL` is unset | Live daemon scheduling & production deployment (Builds 11–12) |
-| **Analytics Worker (`workers/analytics`)** | **Not Implemented (Stub)** | Single-line dry-run fixture in `workers/analytics` | Real cohort & ecosystem aggregation engine (Build 05) |
+| **Analytics Engine (`packages/analytics` & `workers/analytics`)** | **Implemented (Build 05)** | Modular analytics (`wallet`, `cohorts`, `retention`, `protocol`, `ecosystem`, `metrics`) with daily/weekly/monthly cohorts, `null` for immature/missing windows, and Postgres `analytics_aggregates` worker integration (`dry-run` when `DATABASE_URL` is unset) | Connecting live `/api/v1/*` endpoints (Build 06) |
 | **Developer SDK (`packages/sdk`)** | **Partially Implemented (Stub)** | Minimal 6-line `createClient` (`overview`, `wallet`) | Typed `NodePathClient`, contract/account/analytics methods, developer portal (Build 09) |
 | **Auth, RBAC & Monitoring** | **Not Implemented** | UI preview routes (`/sign-up`, `/login`, `/sign-in`) only | Real sessions, hashed API keys, tenant isolation, operational telemetry (Builds 10–11) |
 | **CI Pipeline** | **Implemented** | `.github/workflows/ci.yml` verifying Node 22 & 24 (`check`, `test`, `next build`, worker dry-runs) | Automated linting, type-checking, DB integration tests, and E2E tests as builds progress |

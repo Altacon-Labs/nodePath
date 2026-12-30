@@ -7,6 +7,8 @@
     "start": "node --env-file-if-exists=../../.env src/index.mjs"
   },
   "dependencies": {
+    "@nodepath/analytics-engine": "0.1.0",
+    "@nodepath/database": "0.1.0",
     "@nodepath/domain": "0.1.0"
   }
 }
