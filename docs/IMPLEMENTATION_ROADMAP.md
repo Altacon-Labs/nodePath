@@ -4,8 +4,8 @@ NodePath evolves incrementally across **12 independently testable, verifiable, a
 
 | Build | Milestone | Primary Scope | Commit Message | Status |
 | --- | --- | --- | --- | --- |
-| **01** | Repository audit & architecture foundation | Audit, chain-aware `packages/domain`, 6 core spec docs | `build-01: establish modular architecture and product roadmap` | **In progress / Completed in Build 01** |
-| **02** | Stellar network connectivity | `packages/stellar-client` (Horizon & Soroban RPC clients, Mainnet/Testnet, retries, rate limits) | `build-02: implement Stellar Horizon and Soroban clients` | Planned |
+| **01** | Repository audit & architecture foundation | Audit, chain-aware `packages/domain`, 6 core spec docs | `build-01: establish modular architecture and product roadmap` | **Completed** |
+| **02** | Stellar network connectivity | `packages/stellar-client` (Horizon & Soroban RPC clients, Mainnet/Testnet, retries, rate limits) | `build-02: implement Stellar Horizon and Soroban clients` | **Completed in Build 02** |
 | **03** | Database & persistence | `infrastructure/database` (PostgreSQL schema, migrations, checkpoints, idempotent writes) | `build-03: implement PostgreSQL persistence and migrations` | Planned |
 | **04** | Stellar indexing engine | `workers/indexer` (ledger/tx/operation/Soroban event ingestion, backfill, recovery) | `build-04: implement Stellar ledger and event indexer` | Planned |
 | **05** | Analytics engine | `packages/analytics` (wallet, retention, protocol, ecosystem computations) | `build-05: implement Stellar ecosystem analytics engine` | Planned |
