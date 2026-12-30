@@ -9,6 +9,7 @@
     "start": "next start -p 3000"
   },
   "dependencies": {
+    "@nodepath/api": "0.1.0",
     "@nodepath/domain": "0.1.0",
     "@nodepath/mock-data": "0.1.0",
     "next": "^16.1.5",

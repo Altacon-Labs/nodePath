@@ -78,7 +78,7 @@ export async function withTransaction<T>(pool: DbPool, fn: (tx: DbExecutor) => P
 export async function createPgPool(config: DatabaseConfig): Promise<DbPool> {
   let pgMod: typeof import('pg');
   try {
-    pgMod = await import('pg');
+    pgMod = await import(/*turbopackIgnore: true*/ 'pg');
   } catch (error) {
     throw new Error(
       'PostgreSQL driver "pg" is not installed. Run npm install pg in infrastructure/database to connect to a live database.',
