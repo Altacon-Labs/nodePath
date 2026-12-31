@@ -1,3 +1,4 @@
+import {createFileAuthWorkspaceStore} from './auth-workspace.ts';
 import {createPgPool, resolveDatabaseConfig} from '@nodepath/database/config';
 import {createPostgresApiDataStore, type ApiDataStore} from './data-provider.ts';
 import {createRateLimiter, type RateLimiter} from './rate-limit.ts';
@@ -35,7 +36,8 @@ export async function getDefaultApiService(): Promise<ReturnType<typeof createAp
       maxRequests: Number.isInteger(maxRequests) && maxRequests > 0 ? maxRequests : 120,
       windowMs: Number.isFinite(windowMs) && windowMs >= 1000 ? windowMs : 60_000
     });
-    return createApiService({store, rateLimiter});
+    const authStore = createFileAuthWorkspaceStore();
+    return createApiService({store, rateLimiter, authStore});
   })();
 
   return cachedServicePromise;
