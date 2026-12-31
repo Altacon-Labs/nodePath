@@ -28,6 +28,7 @@ import {
   type WorkspaceRole
 } from './auth-workspace.ts';
 import type {ApiDataStore, PageQuery} from './data-provider.ts';
+import {createTelemetryTracker, runDataIntegrityChecks} from './monitoring.ts';
 import {OPENAPI_SPEC} from './openapi.ts';
 import {createRateLimiter, type RateLimiter} from './rate-limit.ts';
 
@@ -199,8 +200,24 @@ export function createApiService({
   rateLimiter?: RateLimiter;
   authStore?: AuthWorkspaceStore;
 } = {}) {
+  const telemetry = createTelemetryTracker();
+
   return {
     async handleRequest(req: ApiRequest): Promise<ApiResponse> {
+      const startedAt = performance.now();
+      const finish = (response: ApiResponse): ApiResponse => {
+        telemetry.record(response.status, performance.now() - startedAt);
+        return {
+          ...response,
+          headers: {
+            'x-content-type-options': 'nosniff',
+            'x-frame-options': 'DENY',
+            'referrer-policy': 'strict-origin-when-cross-origin',
+            ...response.headers
+          }
+        };
+      };
+
       const method = (req.method || 'GET').toUpperCase();
       const baseHeaders: Record<string, string> = {
         'content-type': 'application/json',
@@ -212,11 +229,11 @@ export function createApiService({
       const isAuthOrWorkspaceRoute = path.startsWith('/v1/auth') || path.startsWith('/v1/workspaces');
 
       if (!isAuthOrWorkspaceRoute && method !== 'GET') {
-        return {
+        return finish({
           status: 405,
           headers: baseHeaders,
           body: {error: {code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed'}}
-        };
+        });
       }
 
       const {apiKey: presentedApiKey, sessionToken: presentedSessionToken} = extractBearerOrApiKey(req.headers);
@@ -224,11 +241,11 @@ export function createApiService({
       if (presentedApiKey) {
         apiKeyMeta = await authStore.authenticateApiKey(hashToken(presentedApiKey));
         if (!apiKeyMeta) {
-          return {
+          return finish({
             status: 401,
             headers: baseHeaders,
             body: {error: {code: 'INVALID_API_KEY', message: 'API key is invalid or revoked'}}
-          };
+          });
         }
         await authStore.recordApiKeyUsage(apiKeyMeta.id);
       }
@@ -243,7 +260,7 @@ export function createApiService({
       };
 
       if (!rl.allowed) {
-        return {
+        return finish({
           status: 429,
           headers: {...rateHeaders, 'retry-after': String(rl.retryAfterSec)},
           body: {
@@ -252,7 +269,7 @@ export function createApiService({
               message: `Rate limit exceeded. Retry after ${rl.retryAfterSec}s.`
             }
           }
-        };
+        });
       }
 
       const requireSession = async () => {
@@ -549,17 +566,61 @@ export function createApiService({
             body: {error: {code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed'}}
           };
         }
-        // --- Existing health & demo compatibility routes ---
+        // --- Existing health & monitoring routes ---
         if (path === '/health') {
-          return {
+          const snap = telemetry.snapshot();
+          return finish({
             status: 200,
             headers: rateHeaders,
             body: {
               status: 'ok',
               service: 'nodepath-api',
-              mode: store ? 'live' : 'demo'
+              mode: store ? 'live' : 'demo',
+              uptimeSec: snap.uptimeSec,
+              telemetry: snap
             }
-          };
+          });
+        }
+
+        if (path === '/v1/monitoring/status') {
+          const snap = telemetry.snapshot();
+          const networkId = searchParams.get('network') ? parseNetworkParam(searchParams) : 'stellar:mainnet';
+          let overview = null;
+          let integrity = runDataIntegrityChecks();
+          let databaseHealthy = false;
+          if (store) {
+            try {
+              overview = await store.getNetworkOverview(networkId);
+              const ledgers = await store.getNetworkLedgers(networkId, {limit: 50, offset: 0, sort: 'asc'});
+              const ledgerSequences = ledgers.items.map(l => l.ledgerSequence);
+              const events = await store.getNetworkEvents(networkId, Date.now() - 7 * DAY_MS, Date.now());
+              integrity = runDataIntegrityChecks({ledgerSequences, events});
+              databaseHealthy = true;
+            } catch {
+              databaseHealthy = false;
+            }
+          }
+          return finish({
+            status: 200,
+            headers: rateHeaders,
+            body: {
+              version: 1,
+              status: !store || (databaseHealthy && integrity.ok) ? 'healthy' : 'degraded',
+              api: snap,
+              database: {
+                configured: Boolean(store),
+                healthy: store ? databaseHealthy : null,
+                mode: store ? 'live' : 'demo'
+              },
+              indexer: {
+                networkId,
+                latestIndexedLedger: overview?.latestIndexedLedger ?? null,
+                updatedAt: overview?.updatedAt ?? null,
+                status: store ? (databaseHealthy ? 'active' : 'degraded') : 'standby'
+              },
+              integrity
+            }
+          });
         }
 
         if (path === '/v1/openapi.json') {
