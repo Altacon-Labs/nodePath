@@ -928,14 +928,122 @@ export function DataSourcesView({project, days, onDaysChange, onImportEvents, on
   );
 }
 
-export function SettingsView({project, storeState, onRename, onDelete, onExportBackup, onRestoreBackup, onNavigate}) {
+export function SettingsView({project, storeState, authUser, onRename, onDelete, onExportBackup, onRestoreBackup, onNavigate}) {
   const toast = useToast();
   const [nameInput, setNameInput] = useState(project?.name || '');
+  const [cloudProjects, setCloudProjects] = useState([]);
+  const [selectedCloudId, setSelectedCloudId] = useState('');
+  const [apiKeys, setApiKeys] = useState([]);
+  const [newKeyName, setNewKeyName] = useState('Production SDK Key');
+  const [newKeyRole, setNewKeyRole] = useState('member');
+  const [revealedSecret, setRevealedSecret] = useState(null);
   const restoreFileRef = useRef(null);
 
   useEffect(() => {
     setNameInput(project?.name || '');
   }, [project?.id, project?.name]);
+
+  useEffect(() => {
+    if (!authUser) {
+      setCloudProjects([]);
+      setSelectedCloudId('');
+      setApiKeys([]);
+      return;
+    }
+    fetch('/api/v1/workspaces/projects')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        const items = data?.items || [];
+        setCloudProjects(items);
+        if (items.length && !selectedCloudId) {
+          setSelectedCloudId(items[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [authUser, selectedCloudId]);
+
+  useEffect(() => {
+    if (!authUser || !selectedCloudId) {
+      setApiKeys([]);
+      return;
+    }
+    fetch(`/api/v1/workspaces/projects/${encodeURIComponent(selectedCloudId)}/keys`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => setApiKeys(data?.items || []))
+      .catch(() => {});
+  }, [authUser, selectedCloudId]);
+
+  const handleCreateCloudWorkspace = async () => {
+    const res = await fetch('/api/v1/workspaces/projects', {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({
+        name: project?.name || 'Stellar Workspace',
+        networkId: 'mainnet',
+        contractId: project?.contract?.startsWith('C') ? project.contract : undefined
+      })
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) {
+      toast(payload?.error?.message || 'Unable to create workspace', {error: true});
+      return;
+    }
+    setCloudProjects(prev => [...prev, payload.data]);
+    setSelectedCloudId(payload.data.id);
+    toast('Cloud workspace created.');
+  };
+
+  const handleCreateKey = async e => {
+    e.preventDefault();
+    if (!selectedCloudId) return;
+    const res = await fetch(`/api/v1/workspaces/projects/${encodeURIComponent(selectedCloudId)}/keys`, {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({name: newKeyName.trim() || 'API Key', role: newKeyRole})
+    });
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) {
+      toast(payload?.error?.message || 'Failed to create API key', {error: true});
+      return;
+    }
+    setRevealedSecret(payload.secret);
+    setApiKeys(prev => [...prev, payload.key]);
+    toast('API key generated. Copy the secret now — it will not be shown again.');
+  };
+
+  const handleRotateKey = async keyId => {
+    if (!selectedCloudId) return;
+    const res = await fetch(
+      `/api/v1/workspaces/projects/${encodeURIComponent(selectedCloudId)}/keys/${encodeURIComponent(keyId)}/rotate`,
+      {method: 'POST'}
+    );
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) {
+      toast(payload?.error?.message || 'Failed to rotate API key', {error: true});
+      return;
+    }
+    setRevealedSecret(payload.secret);
+    setApiKeys(prev => [
+      ...prev.map(k => (k.id === keyId ? {...k, revokedAt: new Date().toISOString()} : k)),
+      payload.key
+    ]);
+    toast('API key rotated. Copy the new secret now.');
+  };
+
+  const handleRevokeKey = async keyId => {
+    if (!selectedCloudId) return;
+    const res = await fetch(
+      `/api/v1/workspaces/projects/${encodeURIComponent(selectedCloudId)}/keys/${encodeURIComponent(keyId)}`,
+      {method: 'DELETE'}
+    );
+    const payload = await res.json().catch(() => null);
+    if (!res.ok) {
+      toast(payload?.error?.message || 'Failed to revoke API key', {error: true});
+      return;
+    }
+    setApiKeys(prev => prev.map(k => (k.id === keyId ? payload.key : k)));
+    toast('API key revoked.');
+  };
 
   const handleRename = event => {
     event.preventDefault();
@@ -1068,6 +1176,136 @@ export function SettingsView({project, storeState, onRename, onDelete, onExportB
             </form>
           </div>
         </div>
+      </div>
+
+      <div className="bento-card" style={{marginTop: 18}}>
+        <div className="bento-card-header">
+          <div className="card-header-left">
+            <div className="card-icon-badge">
+              <img src="/assets/icons/lock.svg" alt="" />
+            </div>
+            <span className="bento-card-title">Workspace API Keys &amp; Access</span>
+          </div>
+          {authUser ? <span className="badge">{authUser.email}</span> : <span className="badge">Sign in required</span>}
+        </div>
+
+        {!authUser ? (
+          <p className="small muted">
+            Sign in or create an account to manage server-side project workspaces, role-based access, and hashed API keys.
+          </p>
+        ) : !cloudProjects.length ? (
+          <div style={{display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap'}}>
+            <p className="small muted" style={{margin: 0}}>
+              Create a server-side workspace for {project?.name || 'your protocol'} to issue and rotate API keys.
+            </p>
+            <button type="button" className="track-cta-btn" onClick={handleCreateCloudWorkspace}>
+              Create Cloud Workspace
+            </button>
+          </div>
+        ) : (
+          <div style={{display: 'grid', gap: 14}}>
+            <div style={{display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap'}}>
+              <select
+                value={selectedCloudId}
+                onChange={e => setSelectedCloudId(e.target.value)}
+                aria-label="Cloud workspace"
+              >
+                {cloudProjects.map(ws => (
+                  <option key={ws.id} value={ws.id}>
+                    {ws.name} ({ws.role})
+                  </option>
+                ))}
+              </select>
+              <button type="button" className="pill-tab" onClick={handleCreateCloudWorkspace}>
+                + New Workspace
+              </button>
+            </div>
+
+            {revealedSecret ? (
+              <div
+                style={{
+                  padding: 12,
+                  borderRadius: 10,
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  background: 'rgba(14, 165, 233, 0.08)'
+                }}
+              >
+                <div className="small" style={{fontWeight: 700, marginBottom: 4}}>
+                  API Secret (shown once — store it securely now)
+                </div>
+                <code style={{wordBreak: 'break-all'}}>{revealedSecret}</code>
+              </div>
+            ) : null}
+
+            <form onSubmit={handleCreateKey} style={{display: 'flex', gap: 8, flexWrap: 'wrap'}}>
+              <input
+                type="text"
+                className="bento-input"
+                value={newKeyName}
+                onChange={e => setNewKeyName(e.target.value)}
+                placeholder="Key name"
+                style={{flex: 1, minWidth: 180}}
+              />
+              <select value={newKeyRole} onChange={e => setNewKeyRole(e.target.value)} aria-label="API key role">
+                <option value="viewer">viewer</option>
+                <option value="member">member</option>
+                <option value="admin">admin</option>
+              </select>
+              <button type="submit" className="track-cta-btn">
+                Generate API Key
+              </button>
+            </form>
+
+            {apiKeys.length ? (
+              <div className="dark-bento-table-wrap">
+                <table className="dark-bento-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Prefix</th>
+                      <th>Role</th>
+                      <th>Usage</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {apiKeys.map(k => (
+                      <tr key={k.id}>
+                        <td>{k.name}</td>
+                        <td><code>{k.keyPrefix}…</code></td>
+                        <td>{k.role}</td>
+                        <td>{k.usageCount}</td>
+                        <td>{k.revokedAt ? 'Revoked' : 'Active'}</td>
+                        <td style={{display: 'flex', gap: 6}}>
+                          {!k.revokedAt ? (
+                            <>
+                              <button type="button" className="wallet-pill-btn" onClick={() => handleRotateKey(k.id)}>
+                                Rotate
+                              </button>
+                              <button
+                                type="button"
+                                className="wallet-pill-btn"
+                                style={{color: '#f87171'}}
+                                onClick={() => handleRevokeKey(k.id)}
+                              >
+                                Revoke
+                              </button>
+                            </>
+                          ) : (
+                            <span className="muted small">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="small muted">No API keys issued yet for this workspace.</p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 # NodePath Development Status
 
-**Last audited:** Build 09 — Developer SDK & Portal (`packages/sdk`, `apps/web`)
+**Last audited:** Build 10 — Authentication & Project Workspaces (`apps/api`, `apps/web`, `infrastructure/database`)
 
 This document provides an accurate, honest snapshot of what is **implemented**, **partially implemented**, and **not yet implemented** in `Altacon-Labs/nodePath`.
 
@@ -33,7 +33,7 @@ All baseline checks pass on the current codebase:
 | **Indexer Worker (`workers/indexer`)** | **Implemented (Build 04)** | Modular Stellar indexer (`sources`, `collectors`, `normalizers`, `checkpoint`, `processors`, `backfill`, `recovery`, `engine.ts`) with lag/gap detection, retry recovery, and dry-run CLI fallback when `DATABASE_URL` is unset | Live daemon scheduling & production deployment (Builds 11–12) |
 | **Analytics Engine (`packages/analytics` & `workers/analytics`)** | **Implemented (Build 05)** | Modular analytics (`wallet`, `cohorts`, `retention`, `protocol`, `ecosystem`, `metrics`) with daily/weekly/monthly cohorts, `null` for immature/missing windows, and Postgres `analytics_aggregates` worker integration (`dry-run` when `DATABASE_URL` is unset) | Connecting live `/api/v1/*` endpoints (Build 06) |
 | **Developer SDK (`packages/sdk`)** | **Implemented (Build 09)** | Full TypeScript `NodePathClient` (`network`, `accounts`, `contracts`, `protocols`, `analytics`, `health`, `openapi`), retries, structured errors (`NodePathApiError`), `#developers` portal UI, runnable `examples/quickstart.mjs`, and integration tests | Publishing `@nodepath/sdk` to npm & API key enforcement (Builds 10 & 12) |
-| **Auth, RBAC & Monitoring** | **Not Implemented** | UI preview routes (`/sign-up`, `/login`, `/sign-in`) only | Real sessions, hashed API keys, tenant isolation, operational telemetry (Builds 10–11) |
+| **Auth, RBAC & Workspaces** | **Implemented (Build 10)** | `scrypt` password hashing, `sha256`-hashed HttpOnly sessions, PostgreSQL migration (`002_auth_workspaces.up.sql`), tenant-isolated project workspaces, RBAC (`owner`/`admin`/`member`/`viewer`), one-time-reveal hashed API keys with usage tracking, rotation & revocation, wired to `/sign-in`, `/sign-up`, and Settings UI | Operational monitoring, continuity checks & load/E2E hardening (Build 11) |
 | **CI Pipeline** | **Implemented** | `.github/workflows/ci.yml` verifying Node 22 & 24 (`check`, `test`, `next build`, worker dry-runs) | Automated linting, type-checking, DB integration tests, and E2E tests as builds progress |
 
 ---

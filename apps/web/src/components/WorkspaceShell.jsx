@@ -53,6 +53,26 @@ export function WorkspaceShell() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [calloutDismissed, setCalloutDismissed] = useState(false);
+  const [authUser, setAuthUser] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/v1/auth/me')
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (active && data?.user) setAuthUser(data.user);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSignOut = async () => {
+    await fetch('/api/v1/auth/logout', {method: 'POST'}).catch(() => {});
+    setAuthUser(null);
+    toast('Signed out.');
+  };
 
   const commitStore = useCallback(next => {
     if (!storeRef.current) return;
@@ -305,6 +325,7 @@ export function WorkspaceShell() {
       <SettingsView
         project={activeProject}
         storeState={storeState}
+        authUser={authUser}
         onRename={handleRenameProject}
         onDelete={handleDeleteProject}
         onExportBackup={state =>
@@ -549,8 +570,8 @@ export function WorkspaceShell() {
                 <img src="/assets/icons/user-circle.svg" alt="" aria-hidden="true" width={28} height={28} />
               </div>
               <div className="profile-info">
-                <span className="profile-title">Guest Workspace</span>
-                <span className="profile-subtitle">Local demo · no sync</span>
+                <span className="profile-title">{authUser ? authUser.email : 'Guest Workspace'}</span>
+                <span className="profile-subtitle">{authUser ? 'Authenticated session' : 'Local demo · no sync'}</span>
               </div>
             </div>
           </div>
@@ -574,9 +595,15 @@ export function WorkspaceShell() {
               </div>
             </div>
             <div className="topbar-actions">
-              <Link href="/sign-up" className="signin-pill-btn">
-                Sign in
-              </Link>
+              {authUser ? (
+                <button type="button" className="signin-pill-btn" onClick={handleSignOut}>
+                  Sign out
+                </button>
+              ) : (
+                <Link href="/sign-up" className="signin-pill-btn">
+                  Sign in
+                </Link>
+              )}
               <ThemeToggle />
             </div>
           </header>
