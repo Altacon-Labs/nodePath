@@ -1,6 +1,6 @@
 'use client';
 
-import {createContext, useCallback, useContext, useRef, useState} from 'react';
+import {createContext, useCallback, useContext, useEffect, useRef, useState} from 'react';
 
 const ToastContext = createContext(() => {});
 
@@ -26,7 +26,7 @@ export function ToastProvider({children}) {
     id => {
       const existing = timersRef.current.get(id);
       if (existing) clearTimeout(existing);
-      const timer = setTimeout(() => dismiss(id), 8000);
+      const timer = setTimeout(() => dismiss(id), 5500);
       timersRef.current.set(id, timer);
     },
     [dismiss]
@@ -34,21 +34,39 @@ export function ToastProvider({children}) {
 
   const toast = useCallback(
     (message, {error = false} = {}) => {
+      if (!message) return;
       const id = ++idRef.current;
-      setToasts(prev => [...prev, {id, message, error}].slice(-3));
+      setToasts(prev => [...prev, {id, message: String(message), error}].slice(-3));
       scheduleDismiss(id);
     },
     [scheduleDismiss]
   );
 
+  useEffect(() => {
+    const onKeyDown = e => {
+      if (e.key === 'Escape' && toasts.length) {
+        dismiss(toasts[toasts.length - 1].id);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toasts, dismiss]);
+
+  useEffect(() => {
+    return () => {
+      for (const timer of timersRef.current.values()) clearTimeout(timer);
+      timersRef.current.clear();
+    };
+  }, []);
+
   return (
     <ToastContext.Provider value={toast}>
       {children}
-      <div id="toasts" className="toast-region" aria-label="Notifications">
+      <div id="toasts" className="toast-region" aria-live="polite" aria-label="Notifications">
         {toasts.map(item => (
           <div
             key={item.id}
-            className="toast"
+            className={`toast ${item.error ? 'toast--error' : 'toast--success'}`}
             role={item.error ? 'alert' : 'status'}
             onMouseEnter={() => {
               const timer = timersRef.current.get(item.id);
@@ -61,9 +79,10 @@ export function ToastProvider({children}) {
             }}
             onBlur={() => scheduleDismiss(item.id)}
           >
+            <span className="toast-indicator" aria-hidden="true" />
             <p>{item.message}</p>
             <button type="button" aria-label="Dismiss notification" onClick={() => dismiss(item.id)}>
-              <img className="icon" src="/assets/icons/x.svg" alt="" aria-hidden="true" width={20} height={20} />
+              <img className="icon" src="/assets/icons/x.svg" alt="" aria-hidden="true" width={16} height={16} />
             </button>
           </div>
         ))}

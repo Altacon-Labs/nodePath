@@ -6,7 +6,9 @@
    DESIGN TOKENS — all colors are defined here. Components use variables only.
    ========================================================================== */
 :root{
-  --space-1:8px;--space-2:16px;--space-3:24px;--space-4:32px;--space-5:40px;--space-6:48px;--space-7:56px;--space-8:64px;
+  /* 8-point Figma spacing & radius scale */
+  --space-0-5:4px;--space-1:8px;--space-2:16px;--space-3:24px;--space-4:32px;--space-5:40px;--space-6:48px;--space-7:56px;--space-8:64px;
+  --radius-1:8px;--radius-2:16px;--radius-3:24px;
 
   --bg:#0d0f14;
   --surface:#13171f;
@@ -161,10 +163,24 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .icon{width:20px;height:20px;filter:var(--icon-filter)}
 
 .toast-region{position:fixed;right:var(--space-3);bottom:var(--space-3);display:grid;gap:var(--space-2);width:min(400px,calc(100vw - 32px));max-width:calc(100% - 32px);z-index:100}
-.toast{display:flex;align-items:center;gap:var(--space-2);background:var(--raised);border:0;border-radius:8px;padding:var(--space-2) var(--space-3);box-shadow:var(--shadow-card);min-width:0}
-.toast p{color:var(--toast-text);overflow-wrap:anywhere}
-.toast button{padding:var(--space-1);min-width:36px;min-height:36px;background:transparent;color:var(--toast-text);flex-shrink:0}
-.toast button svg,.toast .icon{width:20px;height:20px;filter:var(--icon-filter)}
+.toast{display:flex;align-items:center;gap:var(--space-2);background:var(--raised);border:1px solid var(--divider-strong);border-radius:var(--radius-1);padding:var(--space-2) var(--space-3);box-shadow:var(--shadow-card);min-width:0}
+.toast--success{border-left:4px solid var(--accent)}
+.toast--error{border-left:4px solid #f87171}
+.toast-indicator{width:8px;height:8px;border-radius:999px;flex-shrink:0;background:var(--accent)}
+.toast--error .toast-indicator{background:#f87171}
+.toast p{color:var(--toast-text);overflow-wrap:anywhere;margin:0;flex:1;font-size:13px;line-height:1.45}
+.toast button{padding:var(--space-1);min-width:32px;min-height:32px;background:transparent;color:var(--toast-text);flex-shrink:0;border-radius:var(--radius-1);cursor:pointer;display:grid;place-items:center}
+.toast button:hover{background:var(--hover)}
+.toast button svg,.toast .icon{width:16px;height:16px;filter:var(--icon-filter)}
+
+/* Modular component states (8pt rhythm) */
+.state-card{padding:var(--space-4);display:grid;gap:var(--space-2);justify-items:start}
+.state-stack{width:100%;display:grid;gap:var(--space-2)}
+.state-icon-wrap{width:var(--space-5);height:var(--space-5);border-radius:var(--radius-1);background:var(--pill-bg);display:grid;place-items:center}
+.state-icon-wrap img{filter:var(--icon-filter)}
+.state-error{border:1px solid rgba(248,113,113,0.35)}
+.skeleton-title{height:24px;width:42%;border-radius:var(--radius-1)}
+.skeleton-row{height:16px;width:100%;border-radius:var(--radius-1)}
 
 .workspace{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh;transition:grid-template-columns .2s ease}
 .workspace.sidebar-collapsed{grid-template-columns:68px minmax(0,1fr)}
@@ -305,8 +321,9 @@ section{scroll-margin-top:24px}
 .project-directory-count{font-size:12px;font-weight:600;color:var(--muted)}
 .project-age-filter-label{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
 .project-age-filter{min-height:36px;padding:6px 12px}
-.project-directory-column-header,.project-directory-row{display:grid;grid-template-columns:minmax(150px,1.15fr) minmax(0,2fr);align-items:center;gap:16px;min-width:0}
-.project-directory-column-header{padding:10px 12px;color:var(--muted);font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;line-height:1.25}
+.project-directory-column-header,.project-directory-row{display:grid;grid-template-columns:minmax(180px,1.4fr) minmax(0,1.6fr);align-items:center;gap:16px;min-width:0}
+.project-directory-column-header{padding:10px 12px;color:var(--muted);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;line-height:1.25}
+.project-directory-column-header span{white-space:nowrap}
 .project-directory-column-header .project-row-metrics{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px}
 .project-directory-list{display:grid;align-content:start;min-width:0;border-top:1px solid var(--divider-strong);overflow:hidden}
 .project-directory-header-actions{display:flex;align-items:center;gap:12px}
@@ -342,9 +359,10 @@ section{scroll-margin-top:24px}
 .project-row-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:700}
 .project-row-symbol{display:grid;place-items:center;min-width:44px;height:36px;padding:0 6px;border-radius:8px;background:var(--raised);color:var(--accent-sky);font-size:10px;font-weight:700;letter-spacing:.02em}
 .project-row-category{font-size:11px;color:var(--muted);padding-left:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.project-row-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;min-width:0}
+.project-row-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;min-width:0;text-align:right}
+.project-row-metrics--compact{grid-template-columns:repeat(3,minmax(0,1fr))}
 .project-row-metric{display:grid;align-content:center;gap:4px;min-width:0}
-.project-row-metric strong{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.project-row-metric strong{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .project-directory-empty{padding:16px 0}
 .project-detail-page{max-width:1200px}
 .project-back-link{width:max-content;color:var(--accent-sky);font-size:12px;font-weight:700;text-decoration:none}
