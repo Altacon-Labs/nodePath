@@ -19,7 +19,7 @@ export default function RootLayout({children}) {
       <head>
         <script dangerouslySetInnerHTML={{__html: themeInitScript}} />
       </head>
-      <body>
+      <body suppressHydrationWarning>
         <ToastProvider>{children}</ToastProvider>
       </body>
     </html>

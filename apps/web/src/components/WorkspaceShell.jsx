@@ -58,7 +58,7 @@ export function WorkspaceShell() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/v1/auth/me')
+    fetch('/api/v1/auth/me', {credentials: 'same-origin', cache: 'no-store'})
       .then(r => (r.ok ? r.json() : null))
       .then(data => {
         if (active && data?.user) setAuthUser(data.user);
@@ -67,7 +67,7 @@ export function WorkspaceShell() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [page]);
 
   const handleSignOut = async () => {
     await fetch('/api/v1/auth/logout', {method: 'POST'}).catch(() => {});
@@ -573,15 +573,27 @@ export function WorkspaceShell() {
               </div>
             ) : null}
 
-            <div className="sidebar-profile-card">
-              <div className="profile-avatar">
-                <img src="/assets/icons/user-circle.svg" alt="" aria-hidden="true" width={28} height={28} />
+            {authUser ? (
+              <div className="sidebar-profile-card">
+                <div className="profile-avatar">
+                  <img src="/assets/icons/user-circle.svg" alt="" aria-hidden="true" width={28} height={28} />
+                </div>
+                <div className="profile-info">
+                  <span className="profile-title">{authUser.email}</span>
+                  <span className="profile-subtitle">Authenticated session</span>
+                </div>
               </div>
-              <div className="profile-info">
-                <span className="profile-title">{authUser ? authUser.email : 'Guest Workspace'}</span>
-                <span className="profile-subtitle">{authUser ? 'Authenticated session' : 'Local demo · no sync'}</span>
-              </div>
-            </div>
+            ) : (
+              <Link href="/sign-in" className="sidebar-profile-card" style={{textDecoration: 'none'}}>
+                <div className="profile-avatar">
+                  <img src="/assets/icons/user-circle.svg" alt="" aria-hidden="true" width={28} height={28} />
+                </div>
+                <div className="profile-info">
+                  <span className="profile-title">Guest Workspace</span>
+                  <span className="profile-subtitle">Sign in to sync</span>
+                </div>
+              </Link>
+            )}
           </div>
         </aside>
 

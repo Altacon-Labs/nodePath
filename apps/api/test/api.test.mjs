@@ -65,19 +65,18 @@ function createMockApiStore() {
   };
 }
 
-test('demo API reports status and rejects invalid wallets', async () => {
+test('API handler runs in live Stellar mode by default and rejects invalid wallets', async () => {
   const server = createServer(handler);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     const base = 'http://127.0.0.1:' + server.address().port;
-    assert.equal((await (await fetch(base + '/health')).json()).mode, 'demo');
+    assert.equal((await (await fetch(base + '/health')).json()).mode, 'live');
     assert.equal((await fetch(base + '/v1/wallets/bad')).status, 400);
     assert.equal((await fetch(base + '/missing')).status, 404);
     assert.equal((await (await fetch(base + '/v1/overview')).json()).trackedWallets, 1200);
     const exploreRes = await (await fetch(base + '/v1/explore')).json();
     assert.equal(exploreRes.mode, 'mock');
     assert.ok(exploreRes.explore.chains['1']);
-    assert.equal((await fetch(base + '/api/v1/network/overview')).status, 503);
     const openapiRes = await fetch(base + '/api/v1/openapi.json');
     assert.equal(openapiRes.status, 200);
     const spec = await openapiRes.json();

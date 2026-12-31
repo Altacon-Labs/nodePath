@@ -1,4 +1,7 @@
 import {createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual} from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
 export type WorkspaceRole = 'owner' | 'admin' | 'member' | 'viewer';
 export type ApiKeyRole = 'admin' | 'member' | 'viewer';
@@ -123,6 +126,12 @@ export function hasRolePermission(role: WorkspaceRole | undefined, required: Wor
 }
 
 export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
+  return createFileAuthWorkspaceStore(null);
+}
+
+export function createFileAuthWorkspaceStore(
+  filePath: string | null = path.join(os.tmpdir(), 'nodepath-auth-store.json')
+): AuthWorkspaceStore {
   const users = new Map<string, AuthUser & {passwordHash: string}>();
   const usersByEmail = new Map<string, string>();
   const sessions = new Map<string, {userId: string; expiresAt: string; revokedAt: string | null}>();
@@ -131,8 +140,48 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
   const apiKeys = new Map<string, WorkspaceApiKeyMeta & {keyHash: string}>();
   const apiKeyByHash = new Map<string, string>();
 
+  function load() {
+    if (!filePath) return;
+    try {
+      if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) return;
+      const raw = JSON.parse(fs.readFileSync(/*turbopackIgnore: true*/ filePath, 'utf8'));
+      for (const u of raw.users || []) {
+        users.set(u.id, u);
+        usersByEmail.set(u.email, u.id);
+      }
+      for (const [k, s] of raw.sessions || []) sessions.set(k, s);
+      for (const p of raw.projects || []) projects.set(p.id, p);
+      for (const [pid, entries] of raw.members || []) members.set(pid, new Map(entries));
+      for (const k of raw.apiKeys || []) {
+        apiKeys.set(k.id, k);
+        apiKeyByHash.set(k.keyHash, k.id);
+      }
+    } catch {
+      // Ignore corrupt local auth cache
+    }
+  }
+
+  function save() {
+    if (!filePath) return;
+    try {
+      const snapshot = {
+        users: [...users.values()],
+        sessions: [...sessions.entries()],
+        projects: [...projects.values()],
+        members: [...members.entries()].map(([pid, m]) => [pid, [...m.entries()]]),
+        apiKeys: [...apiKeys.values()]
+      };
+      fs.writeFileSync(filePath, JSON.stringify(snapshot), 'utf8');
+    } catch {
+      // Ignore read-only filesystem errors
+    }
+  }
+
+  load();
+
   return {
     async createUser({email, passwordHash, displayName = null}) {
+      load();
       const normalized = email.trim().toLowerCase();
       if (usersByEmail.has(normalized)) {
         throw new Error('EMAIL_EXISTS');
@@ -146,26 +195,32 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
       };
       users.set(user.id, user);
       usersByEmail.set(normalized, user.id);
+      save();
       return {id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt};
     },
 
     async findUserByEmail(email) {
+      load();
       const id = usersByEmail.get(email.trim().toLowerCase());
       if (!id) return null;
       return users.get(id) ?? null;
     },
 
     async findUserById(userId) {
+      load();
       const user = users.get(userId);
       if (!user) return null;
       return {id: user.id, email: user.email, displayName: user.displayName, createdAt: user.createdAt};
     },
 
     async createSession({userId, tokenHash, expiresAt}) {
+      load();
       sessions.set(tokenHash, {userId, expiresAt, revokedAt: null});
+      save();
     },
 
     async findSessionByTokenHash(tokenHash) {
+      load();
       const session = sessions.get(tokenHash);
       if (!session || session.revokedAt) return null;
       if (Date.parse(session.expiresAt) <= Date.now()) return null;
@@ -178,11 +233,16 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
     },
 
     async revokeSession(tokenHash) {
+      load();
       const session = sessions.get(tokenHash);
-      if (session) session.revokedAt = new Date().toISOString();
+      if (session) {
+        session.revokedAt = new Date().toISOString();
+        save();
+      }
     },
 
     async listProjectsForUser(userId) {
+      load();
       const result: WorkspaceProject[] = [];
       for (const project of projects.values()) {
         const role = members.get(project.id)?.get(userId);
@@ -201,6 +261,7 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
       retentionWindowDays = 30,
       rateLimitPerMin = 120
     }) {
+      load();
       const now = new Date().toISOString();
       const project: WorkspaceProject = {
         id: randomUUID(),
@@ -215,10 +276,12 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
       };
       projects.set(project.id, project);
       members.set(project.id, new Map([[ownerUserId, 'owner']]));
+      save();
       return {...project, role: 'owner'};
     },
 
     async getProjectForUser(projectId, userId) {
+      load();
       const project = projects.get(projectId);
       if (!project) return null;
       const role = members.get(projectId)?.get(userId);
@@ -227,6 +290,7 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
     },
 
     async updateProject(projectId, patch) {
+      load();
       const existing = projects.get(projectId);
       if (!existing) return null;
       const updated: WorkspaceProject = {
@@ -235,10 +299,12 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
         updatedAt: new Date().toISOString()
       };
       projects.set(projectId, updated);
+      save();
       return updated;
     },
 
     async deleteProject(projectId) {
+      load();
       const existed = projects.delete(projectId);
       members.delete(projectId);
       for (const [keyId, key] of apiKeys.entries()) {
@@ -247,19 +313,23 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
           apiKeyByHash.delete(key.keyHash);
         }
       }
+      save();
       return existed;
     },
 
     async upsertMember(projectId, userId, role) {
+      load();
       let map = members.get(projectId);
       if (!map) {
         map = new Map();
         members.set(projectId, map);
       }
       map.set(userId, role);
+      save();
     },
 
     async listApiKeys(projectId) {
+      load();
       const list: WorkspaceApiKeyMeta[] = [];
       for (const item of apiKeys.values()) {
         if (item.projectId === projectId) {
@@ -271,6 +341,7 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
     },
 
     async createApiKey({projectId, createdByUserId, name, keyPrefix, keyHash, role, rateLimitPerMin}) {
+      load();
       const record: WorkspaceApiKeyMeta & {keyHash: string} = {
         id: randomUUID(),
         projectId,
@@ -287,19 +358,23 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
       };
       apiKeys.set(record.id, record);
       apiKeyByHash.set(keyHash, record.id);
+      save();
       const {keyHash: _hash, ...meta} = record;
       return meta;
     },
 
     async revokeApiKey(projectId, keyId) {
+      load();
       const record = apiKeys.get(keyId);
       if (!record || record.projectId !== projectId) return null;
       record.revokedAt = new Date().toISOString();
+      save();
       const {keyHash: _hash, ...meta} = record;
       return meta;
     },
 
     async authenticateApiKey(keyHash) {
+      load();
       const keyId = apiKeyByHash.get(keyHash);
       if (!keyId) return null;
       const record = apiKeys.get(keyId);
@@ -309,10 +384,12 @@ export function createInMemoryAuthWorkspaceStore(): AuthWorkspaceStore {
     },
 
     async recordApiKeyUsage(keyId) {
+      load();
       const record = apiKeys.get(keyId);
       if (record) {
         record.usageCount += 1;
         record.lastUsedAt = new Date().toISOString();
+        save();
       }
     }
   };
