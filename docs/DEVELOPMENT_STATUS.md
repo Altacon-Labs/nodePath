@@ -1,6 +1,6 @@
 # NodePath Development Status
 
-**Last audited:** Build 06 — Public API Infrastructure (`apps/api`, `apps/web/src/app/api/v1/*`)
+**Last audited:** Build 07 — NodePath Explore (`apps/web`)
 
 This document provides an accurate, honest snapshot of what is **implemented**, **partially implemented**, and **not yet implemented** in `Altacon-Labs/nodePath`.
 
@@ -26,7 +26,7 @@ All baseline checks pass on the current codebase:
 | --- | --- | --- | --- |
 | **Domain Contracts (`packages/domain`)** | **Implemented (Build 01)** | Chain-aware Stellar Mainnet/Testnet + EVM network registry, StrKey (`G…`/`C…`) & tx-hash validation, `transactionKey`, `createNormalizedEvent`, multi-chain `retentionRate` | Package-level TypeScript migration if adopted in later builds |
 | **Mock Fixtures (`packages/mock-data`)** | **Implemented (Demo/Test)** | Deterministic Stellar (`Atlas Protocol · Stellar`, `stellar` network) & EVM fixtures | Kept intentionally as dev/demo/test fixtures only |
-| **Frontend UI (`apps/web`)** | **Partially Implemented** | Next.js 16 App Router UI (`ExploreView`, `AllProjectsView`, `AllTransactionsView`, `ProjectDetailView`, `OverviewView`, `WalletsView`, `RetentionView`, `DataSourcesView`, `SettingsView`), local CSV import, JSON backup/restore, skeletons, theme toggle | Live `/api/v1/*` backend data integration (Builds 07–08); interactive Explore search & auth sessions |
+| **Frontend UI (`apps/web`)** | **Implemented (Build 07 Explore) / Partial Analytics** | Next.js 16 App Router UI with live `/api/v1/*` Explore adapter + strict production mock guard (`NEXT_PUBLIC_REQUIRE_LIVE_API=1`), Stellar Mainnet/Testnet switcher, interactive search (`/` shortcut), Account/Contract/Tx Explorer routes (`#account/*`, `#contract/*`, `#tx/*`) with `stellar.expert` links, and local CSV analytics | Connecting Protocol Analytics workspace (`OverviewView`, `WalletsView`, `RetentionView`) directly to `/api/v1/*` (Build 08) & auth sessions (Build 10) |
 | **HTTP API (`apps/api`, `apps/web/src/app/api/v1/*`, `/v1/*`)** | **Implemented (Build 06)** | Canonical `@nodepath/api/service` layer shared by standalone HTTP API and Next.js Route Handlers; all 14 `/api/v1/*` Stellar/Soroban/analytics endpoints, input validation, pagination/sorting, sliding-window rate limiting, OpenAPI 3.1 spec, and demo compatibility routes | Connecting live Explorer & Analytics UI pages (Builds 07–08) and API key auth (Build 10) |
 | **Stellar / Soroban Clients (`packages/stellar-client`)** | **Implemented (Build 02)** | Typed Horizon & Soroban RPC clients (`getAccount`, `getAccountTransactions`, `getAccountOperations`, `getAssets`, `getLedgers`, `paginate`, `getHealth`, `getLatestLedger`, `getContractData`, `getEvents`, `getTransactions`, `simulateTransaction`), Mainnet/Testnet config, timeouts, `429`/exponential-backoff retries, structured errors, unit tests | Wiring into indexer workers & live API endpoints (Builds 04–06) |
 | **PostgreSQL Persistence (`infrastructure/database`)** | **Implemented (Build 03)** | PostgreSQL schema (`001_initial.sql`), transactional up/down migrator with SHA-256 checksums, `config/index.ts` (`resolveDatabaseConfig`, `createPgPool`, `withTransaction`), idempotent repositories (`ON CONFLICT`), seeds, unit tests | Installing `pg` driver & wiring into indexer/analytics workers (Builds 04–05) |

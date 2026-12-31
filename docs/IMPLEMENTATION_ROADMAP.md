@@ -10,7 +10,7 @@ NodePath evolves incrementally across **12 independently testable, verifiable, a
 | **04** | Stellar indexing engine | `workers/indexer` (ledger/tx/operation/Soroban event ingestion, backfill, recovery) | `build-04: implement Stellar ledger and event indexer` | **Completed in Build 04** |
 | **05** | Analytics engine | `packages/analytics` (wallet, retention, protocol, ecosystem computations) | `build-05: implement Stellar ecosystem analytics engine` | **Completed in Build 05** |
 | **06** | Public API infrastructure | Canonical service layer + `/api/v1/*` REST APIs, rate limits, OpenAPI | `build-06: expose Stellar analytics through public APIs` | **Completed in Build 06** |
-| **07** | NodePath Explore | Connect Explore UI pages to live `/api/v1/*` data with zero prod mock leakage | `build-07: implement public Stellar ecosystem explorer` | Planned |
+| **07** | NodePath Explore | Connect Explore UI pages to live `/api/v1/*` data with zero prod mock leakage | `build-07: implement public Stellar ecosystem explorer` | **Completed in Build 07** |
 | **08** | NodePath Analytics | Connect protocol analytics workspace to indexed APIs & project scoping | `build-08: implement protocol analytics workspace` | Planned |
 | **09** | Developer SDK & portal | Typed `packages/sdk` (`NodePathClient`) + developer portal & runnable examples | `build-09: implement NodePath developer SDK and portal` | Planned |
 | **10** | Authentication & project workspaces | User auth, sessions, hashed API keys, RBAC, tenant isolation tests | `build-10: implement secure authentication and workspaces` | Planned |

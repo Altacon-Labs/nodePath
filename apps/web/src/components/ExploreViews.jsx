@@ -1,6 +1,11 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
+import {
+  fetchAccountExplorer,
+  fetchContractExplorer,
+  stellarExpertUrl
+} from '@/lib/data-source.mjs';
 import {filterProjectsByAge, sampleExploreData} from '@/lib/model.mjs';
 import {formatDate, orderedChainEntries, projectAgeLabel, shortAddr} from '@/lib/format.mjs';
 import {RoundedBarChart} from './Charts';
@@ -60,7 +65,14 @@ function ProjectDirectoryRow({chainId, project}) {
   );
 }
 
-function TransactionFeedRow({item, isEntering = false}) {
+function TransactionFeedRow({item, isEntering = false, network = 'mainnet'}) {
+  const isHexTx = typeof item.hash === 'string' && /^(?:0x)?[0-9a-fA-F]{64}$/.test(item.hash);
+  const href = isHexTx
+    ? `#tx/${encodeURIComponent(item.hash)}`
+    : item.ledgerSequence
+      ? stellarExpertUrl('ledger', item.ledgerSequence, network)
+      : undefined;
+
   return (
     <div className={`feed-item-row${isEntering ? ' tx-step-enter' : ''}`}>
       <div className="feed-left">
@@ -68,7 +80,20 @@ function TransactionFeedRow({item, isEntering = false}) {
           <img className="icon" src="/assets/icons/arrows-left-right.svg" alt="" aria-hidden="true" />
         </div>
         <div className="transaction-feed-description">
-          <div className="feed-title">{shortAddr(item.hash || 'Unknown transaction')}</div>
+          <div className="feed-title">
+            {href ? (
+              <a
+                href={href}
+                target={href.startsWith('http') ? '_blank' : undefined}
+                rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+                style={{color: 'inherit', textDecoration: 'none'}}
+              >
+                {shortAddr(item.hash || 'Unknown transaction')}
+              </a>
+            ) : (
+              shortAddr(item.hash || 'Unknown transaction')
+            )}
+          </div>
           <div className="feed-subtitle">
             {shortAddr(item.from || 'Unknown')} → {shortAddr(item.to || 'Unknown')}
           </div>
@@ -95,28 +120,60 @@ export function ExploreView({
   exploreState,
   selectedChain,
   onSelectChain,
+  stellarNetwork = 'mainnet',
+  onSelectStellarNetwork,
   projectAgeFilter,
   onAgeFilterChange,
   onNavigate
 }) {
   const [metricTab, setMetricTab] = useState('transactions');
+  const [searchQuery, setSearchQuery] = useState('');
   const exploreDays = 12;
 
   const projectSetRef = useRef(null);
   const projectViewportRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   const chains = ensureExploreChains(exploreState?.explore);
   const chainId = chains[selectedChain] ? selectedChain : exploreState?.explore?.defaultChainId || 'stellar';
   const currentChain = chains[chainId] || chains.stellar || chains['1'];
 
+  const q = searchQuery.trim().toLowerCase();
   const projects = currentChain?.topProtocols || [];
-  const visibleProjects = filterProjectsByAge(projects, projectAgeFilter);
-  const sourceTransactions = currentChain?.liveFeed || [];
+  const ageFilteredProjects = filterProjectsByAge(projects, projectAgeFilter);
+  const visibleProjects = q
+    ? ageFilteredProjects.filter(
+        p =>
+          p.name?.toLowerCase().includes(q) ||
+          p.symbol?.toLowerCase().includes(q) ||
+          p.category?.toLowerCase().includes(q) ||
+          p.address?.toLowerCase().includes(q)
+      )
+    : ageFilteredProjects;
 
+  const sourceTransactions = currentChain?.liveFeed || [];
   const [feedItems, setFeedItems] = useState(sourceTransactions);
   const [enteredHash, setEnteredHash] = useState(null);
   const [feedPaused, setFeedPaused] = useState(false);
   const prevChainRef = useRef(chainId);
+
+  useEffect(() => {
+    const onKeyDown = event => {
+      const target = event.target;
+      const inInput =
+        target instanceof HTMLElement &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+      if (event.key === '/' && !inInput) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (event.key === 'Escape' && document.activeElement === searchInputRef.current) {
+        setSearchQuery('');
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     if (prevChainRef.current !== chainId) {
@@ -164,6 +221,39 @@ export function ExploreView({
   if (!exploreState) {
     return <ExploreSkeleton />;
   }
+
+  if (exploreState.mode === 'unavailable' || !exploreState.explore) {
+    return (
+      <div className="bento-card">
+        <h2>Live Stellar Index Unavailable</h2>
+        <p>{exploreState.error || 'Connect PostgreSQL and run the Stellar indexer to inspect live network data.'}</p>
+      </div>
+    );
+  }
+
+  const handleSearchSubmit = event => {
+    event.preventDefault();
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    const upper = trimmed.toUpperCase();
+    if (/^G[A-Z2-7]{55}$/.test(upper)) {
+      onNavigate(`#account/${encodeURIComponent(upper)}`);
+      return;
+    }
+    if (/^C[A-Z2-7]{55}$/.test(upper)) {
+      onNavigate(`#contract/${encodeURIComponent(upper)}`);
+      return;
+    }
+    if (/^(?:0x)?[0-9a-fA-F]{64}$/.test(trimmed)) {
+      onNavigate(`#tx/${encodeURIComponent(trimmed.replace(/^0x/i, '').toLowerCase())}`);
+      return;
+    }
+    if (visibleProjects.length === 1) {
+      const p = visibleProjects[0];
+      const key = p.address || p.symbol || p.name;
+      onNavigate(`#project/${encodeURIComponent(chainId)}/${encodeURIComponent(key)}`);
+    }
+  };
 
   const feeValue = currentChain.averageFee ?? currentChain.avgGasGwei;
   const feeUnit = currentChain.feeUnit || 'Gwei';
@@ -243,6 +333,21 @@ export function ExploreView({
         </div>
 
         <div className="explore-meta-pills">
+          {chainId === 'stellar' && onSelectStellarNetwork ? (
+            <div className="chain-pill-group" style={{padding: 2}}>
+              {['mainnet', 'testnet'].map(net => (
+                <button
+                  key={net}
+                  type="button"
+                  className={`chain-pill-btn${stellarNetwork === net ? ' active' : ''}`}
+                  style={{padding: '4px 10px', fontSize: 11}}
+                  onClick={() => onSelectStellarNetwork(net)}
+                >
+                  {net === 'mainnet' ? 'Mainnet' : 'Testnet'}
+                </button>
+              ))}
+            </div>
+          ) : null}
           <span className="meta-tag-pill">
             <span className={`status-dot${currentChain.mode === 'live' ? '' : ' mock'}`} />
             <strong>#{currentChain.latestBlock.toLocaleString()}</strong>
@@ -254,14 +359,29 @@ export function ExploreView({
         </div>
       </div>
 
-      <div className="explorer-search-card">
+      <form className="explorer-search-card" onSubmit={handleSearchSubmit}>
         <img src="/assets/icons/magnifying-glass.svg" width={16} height={16} alt="" style={{filter: 'brightness(1.5)'}} />
         <input
+          ref={searchInputRef}
           type="text"
-          placeholder="Search address, transaction hash, block number or protocol contract…"
+          value={searchQuery}
+          onChange={e => setSearchQuery(e.target.value)}
+          placeholder="Search Stellar G… account, C… Soroban contract, tx hash, or protocol…"
+          aria-label="Search Stellar accounts, Soroban contracts, transaction hashes, or protocols"
         />
-        <span className="explorer-search-key">/</span>
-      </div>
+        {searchQuery ? (
+          <button
+            type="button"
+            className="pill-tab"
+            style={{padding: '4px 10px'}}
+            onClick={() => setSearchQuery('')}
+          >
+            Clear
+          </button>
+        ) : (
+          <span className="explorer-search-key">/</span>
+        )}
+      </form>
 
       <div className="bento-row bento-hero-grid">
         <div className="bento-card">
@@ -404,10 +524,19 @@ export function ExploreView({
           </div>
 
           <div className="transaction-step-list">
-            {feedItems.map((item, idx) => (
+            {(q
+              ? feedItems.filter(
+                  item =>
+                    item.hash?.toLowerCase().includes(q) ||
+                    item.from?.toLowerCase().includes(q) ||
+                    item.to?.toLowerCase().includes(q)
+                )
+              : feedItems
+            ).map((item, idx) => (
               <TransactionFeedRow
                 key={item.hash || idx}
                 item={item}
+                network={stellarNetwork}
                 isEntering={idx === 0 && (enteredHash === item.hash || enteredHash === '__step__')}
               />
             ))}
@@ -682,7 +811,19 @@ export function ProjectDetailView({exploreState, chainId, projectKey}) {
       </section>
 
       <section className="bento-card project-detail-information">
-        <h2>Project information</h2>
+        <div className="bento-card-header">
+          <h2>Project information</h2>
+          {network.id === 'stellar' && project.address && /^C[A-Z2-7]{55}$/.test(project.address) ? (
+            <a
+              className="bento-card-action"
+              href={stellarExpertUrl('contract', project.address)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              View on Stellar Expert ↗
+            </a>
+          ) : null}
+        </div>
         {[
           ['Network', network.name],
           ['Category', project.category],
@@ -696,6 +837,216 @@ export function ProjectDetailView({exploreState, chainId, projectKey}) {
           </div>
         ))}
       </section>
+    </div>
+  );
+}
+
+export function AccountExplorerView({address, network = 'mainnet'}) {
+  const [state, setState] = useState({status: 'loading'});
+
+  useEffect(() => {
+    let active = true;
+    setState({status: 'loading'});
+    fetchAccountExplorer(address, {network}).then(res => {
+      if (active) setState(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [address, network]);
+
+  if (state.status === 'loading') return <ProjectDetailSkeleton />;
+
+  const explorerHref = stellarExpertUrl('account', address, network);
+
+  return (
+    <div className="explore-container project-detail-page">
+      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap'}}>
+        <a className="project-back-link" href="#explore">← Back to Explore</a>
+        <a className="bento-card-action" href={explorerHref} target="_blank" rel="noopener noreferrer">
+          View on Stellar Expert ↗
+        </a>
+      </div>
+
+      <section className="project-page-heading">
+        <div className="project-page-identity">
+          <span className="project-row-symbol">G…</span>
+          <div>
+            <span className="project-directory-label">Stellar {network === 'testnet' ? 'Testnet' : 'Mainnet'} Account</span>
+            <h1 style={{fontSize: 20, fontFamily: 'monospace'}}>{address}</h1>
+          </div>
+        </div>
+      </section>
+
+      {state.status !== 'live' ? (
+        <div className="bento-card">
+          <h2>{state.status === 'invalid' ? 'Invalid Address' : state.status === 'not_found' ? 'Account Not Indexed Yet' : 'Live Index Unavailable'}</h2>
+          <p>
+            {state.error ||
+              (state.status === 'not_found'
+                ? 'This Stellar account has no indexed transactions in the local database yet.'
+                : 'Connect PostgreSQL and run the Stellar indexer to inspect live account history here, or open the account on Stellar Expert.')}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="bento-row project-detail-metric-grid">
+            {[
+              ['Indexed transactions', state.account.txCount.toLocaleString()],
+              ['First seen ledger', `#${state.account.firstSeenLedger.toLocaleString()}`],
+              ['Last seen ledger', `#${state.account.lastSeenLedger.toLocaleString()}`],
+              ['30d events', String(state.analytics?.txCount ?? 0)]
+            ].map(([label, val]) => (
+              <div key={label} className="bento-card project-detail-metric">
+                <span>{label}</span>
+                <strong>{val}</strong>
+              </div>
+            ))}
+          </div>
+
+          <div className="bento-card network-context-card">
+            <div className="bento-card-header">
+              <span className="bento-card-title">Recent Account Transactions</span>
+              <span className="project-directory-label">{state.activity.length} shown</span>
+            </div>
+            <div className="compact-feed-list">
+              {state.activity.map(tx => (
+                <TransactionFeedRow
+                  key={tx.txHash}
+                  network={network}
+                  item={{
+                    hash: tx.txHash,
+                    from: `Ledger #${tx.ledgerSequence}`,
+                    to: `${tx.operationCount} ops`,
+                    value: tx.successful ? 'Success' : 'Failed',
+                    time: tx.occurredAt ? new Date(tx.occurredAt).toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : ''
+                  }}
+                />
+              ))}
+              {!state.activity.length ? <p className="project-directory-empty">No transactions found.</p> : null}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ContractExplorerView({contractId, network = 'mainnet'}) {
+  const [state, setState] = useState({status: 'loading'});
+
+  useEffect(() => {
+    let active = true;
+    setState({status: 'loading'});
+    fetchContractExplorer(contractId, {network}).then(res => {
+      if (active) setState(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [contractId, network]);
+
+  if (state.status === 'loading') return <ProjectDetailSkeleton />;
+
+  const explorerHref = stellarExpertUrl('contract', contractId, network);
+
+  return (
+    <div className="explore-container project-detail-page">
+      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap'}}>
+        <a className="project-back-link" href="#explore">← Back to Explore</a>
+        <a className="bento-card-action" href={explorerHref} target="_blank" rel="noopener noreferrer">
+          View on Stellar Expert ↗
+        </a>
+      </div>
+
+      <section className="project-page-heading">
+        <div className="project-page-identity">
+          <span className="project-row-symbol">C…</span>
+          <div>
+            <span className="project-directory-label">Soroban Contract · {network === 'testnet' ? 'Testnet' : 'Mainnet'}</span>
+            <h1 style={{fontSize: 20, fontFamily: 'monospace'}}>{contractId}</h1>
+          </div>
+        </div>
+      </section>
+
+      {state.status !== 'live' ? (
+        <div className="bento-card">
+          <h2>{state.status === 'invalid' ? 'Invalid Contract ID' : state.status === 'not_found' ? 'Contract Not Indexed Yet' : 'Live Index Unavailable'}</h2>
+          <p>
+            {state.error ||
+              (state.status === 'not_found'
+                ? 'This Soroban contract has no indexed events in the local database yet.'
+                : 'Connect PostgreSQL and run the Stellar indexer to inspect live contract events here, or open the contract on Stellar Expert.')}
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="bento-row project-detail-metric-grid">
+            {[
+              ['Total invocations', state.contract.invocationCount.toLocaleString()],
+              ['30d unique accounts', String(state.analytics?.uniqueAccounts ?? 0)],
+              ['First seen ledger', `#${state.contract.firstSeenLedger.toLocaleString()}`],
+              ['Last seen ledger', `#${state.contract.lastSeenLedger.toLocaleString()}`]
+            ].map(([label, val]) => (
+              <div key={label} className="bento-card project-detail-metric">
+                <span>{label}</span>
+                <strong>{val}</strong>
+              </div>
+            ))}
+          </div>
+
+          <div className="bento-card network-context-card">
+            <div className="bento-card-header">
+              <span className="bento-card-title">Recent Contract Events</span>
+              <span className="project-directory-label">{state.events.length} shown</span>
+            </div>
+            <div className="compact-feed-list">
+              {state.events.map(evt => (
+                <TransactionFeedRow
+                  key={evt.eventId}
+                  network={network}
+                  item={{
+                    hash: evt.txHash,
+                    from: evt.walletAddress,
+                    to: evt.kind,
+                    value: `#${evt.ledgerSequence}`,
+                    time: evt.occurredAt ? new Date(evt.occurredAt).toISOString().slice(0, 19).replace('T', ' ') + ' UTC' : ''
+                  }}
+                />
+              ))}
+              {!state.events.length ? <p className="project-directory-empty">No events found.</p> : null}
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function TransactionExplorerView({txHash, network = 'mainnet'}) {
+  const explorerHref = stellarExpertUrl('tx', txHash, network);
+  return (
+    <div className="explore-container project-detail-page">
+      <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, flexWrap: 'wrap'}}>
+        <a className="project-back-link" href="#explore">← Back to Explore</a>
+        <a className="bento-card-action" href={explorerHref} target="_blank" rel="noopener noreferrer">
+          View on Stellar Expert ↗
+        </a>
+      </div>
+
+      <section className="project-page-heading">
+        <div className="project-page-identity">
+          <span className="project-row-symbol">TX</span>
+          <div>
+            <span className="project-directory-label">Stellar {network === 'testnet' ? 'Testnet' : 'Mainnet'} Transaction</span>
+            <h1 style={{fontSize: 18, fontFamily: 'monospace'}}>{txHash}</h1>
+          </div>
+        </div>
+      </section>
+
+      <div className="bento-card">
+        <p>Inspect full operation effects, signatures, and ledger confirmation on Stellar Expert.</p>
+      </div>
     </div>
   );
 }
