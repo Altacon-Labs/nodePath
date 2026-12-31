@@ -306,11 +306,6 @@ export function ExploreView({
           </span>
           <h2>Explore Stellar &amp; Soroban growth.</h2>
           <p>Inspect live network activity, search any Stellar account or contract, or track your protocol&apos;s retention.</p>
-          <div className="explore-hero-ribbon">
-            <span>1. EXPLORE NETWORK</span>
-            <span>2. INSPECT PROTOCOLS</span>
-            <span>3. MEASURE RETENTION</span>
-          </div>
         </div>
         <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center'}}>
           <button type="button" className="track-cta-btn" onClick={() => onNavigate('#create')}>
@@ -354,14 +349,6 @@ export function ExploreView({
               ))}
             </div>
           ) : null}
-          <span className="meta-tag-pill">
-            <span className={`status-dot${currentChain.mode === 'live' ? '' : ' mock'}`} />
-            <strong>#{currentChain.latestBlock.toLocaleString()}</strong>
-            {freshness ? ` ${freshness}` : null}
-          </span>
-          <span className="meta-tag-pill">
-            Network fee: <strong>{feeValue} {feeUnit}</strong>
-          </span>
         </div>
       </div>
 

@@ -84,13 +84,7 @@ export function AuthScreen({mode = 'login'}) {
         <header className="auth-top-nav">
           <Link className="home-back-btn" href="/">
             <img src="/assets/icons/arrow-left.svg" alt="" aria-hidden="true" width={16} height={16} />
-            <span>Home</span>
-          </Link>
-          <Link className="auth-brand" href="/">
-            <span className="auth-brand-badge">
-              <img src="/assets/icons/cube.svg" alt="" aria-hidden="true" width={18} height={18} />
-            </span>
-            <span>NodePath</span>
+            <span>Back</span>
           </Link>
           <ThemeToggle />
         </header>
