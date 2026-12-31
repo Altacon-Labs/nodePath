@@ -6,7 +6,9 @@
    DESIGN TOKENS — all colors are defined here. Components use variables only.
    ========================================================================== */
 :root{
-  --space-1:8px;--space-2:16px;--space-3:24px;--space-4:32px;--space-5:40px;--space-6:48px;--space-7:56px;--space-8:64px;
+  /* 8-point Figma spacing & radius scale */
+  --space-0-5:4px;--space-1:8px;--space-2:16px;--space-3:24px;--space-4:32px;--space-5:40px;--space-6:48px;--space-7:56px;--space-8:64px;
+  --radius-1:8px;--radius-2:16px;--radius-3:24px;
 
   --bg:#0d0f14;
   --surface:#13171f;
@@ -161,10 +163,24 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-off
 .icon{width:20px;height:20px;filter:var(--icon-filter)}
 
 .toast-region{position:fixed;right:var(--space-3);bottom:var(--space-3);display:grid;gap:var(--space-2);width:min(400px,calc(100vw - 32px));max-width:calc(100% - 32px);z-index:100}
-.toast{display:flex;align-items:center;gap:var(--space-2);background:var(--raised);border:0;border-radius:8px;padding:var(--space-2) var(--space-3);box-shadow:var(--shadow-card);min-width:0}
-.toast p{color:var(--toast-text);overflow-wrap:anywhere}
-.toast button{padding:var(--space-1);min-width:36px;min-height:36px;background:transparent;color:var(--toast-text);flex-shrink:0}
-.toast button svg,.toast .icon{width:20px;height:20px;filter:var(--icon-filter)}
+.toast{display:flex;align-items:center;gap:var(--space-2);background:var(--raised);border:1px solid var(--divider-strong);border-radius:var(--radius-1);padding:var(--space-2) var(--space-3);box-shadow:var(--shadow-card);min-width:0}
+.toast--success{border-left:4px solid var(--accent)}
+.toast--error{border-left:4px solid #f87171}
+.toast-indicator{width:8px;height:8px;border-radius:999px;flex-shrink:0;background:var(--accent)}
+.toast--error .toast-indicator{background:#f87171}
+.toast p{color:var(--toast-text);overflow-wrap:anywhere;margin:0;flex:1;font-size:13px;line-height:1.45}
+.toast button{padding:var(--space-1);min-width:32px;min-height:32px;background:transparent;color:var(--toast-text);flex-shrink:0;border-radius:var(--radius-1);cursor:pointer;display:grid;place-items:center}
+.toast button:hover{background:var(--hover)}
+.toast button svg,.toast .icon{width:16px;height:16px;filter:var(--icon-filter)}
+
+/* Modular component states (8pt rhythm) */
+.state-card{padding:var(--space-4);display:grid;gap:var(--space-2);justify-items:start}
+.state-stack{width:100%;display:grid;gap:var(--space-2)}
+.state-icon-wrap{width:var(--space-5);height:var(--space-5);border-radius:var(--radius-1);background:var(--pill-bg);display:grid;place-items:center}
+.state-icon-wrap img{filter:var(--icon-filter)}
+.state-error{border:1px solid rgba(248,113,113,0.35)}
+.skeleton-title{height:24px;width:42%;border-radius:var(--radius-1)}
+.skeleton-row{height:16px;width:100%;border-radius:var(--radius-1)}
 
 .workspace{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh;transition:grid-template-columns .2s ease}
 .workspace.sidebar-collapsed{grid-template-columns:68px minmax(0,1fr)}
