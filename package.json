@@ -20,6 +20,7 @@
     "check": "node scripts/check.mjs",
     "test": "node --test",
     "build": "npm run check && npm test && npm run build --workspace=@nodepath/web",
+    "smoke": "node scripts/smoke.mjs",
     "worker:indexer": "npm run start --workspace=@nodepath/indexer",
     "worker:analytics": "npm run start --workspace=@nodepath/analytics"
   }

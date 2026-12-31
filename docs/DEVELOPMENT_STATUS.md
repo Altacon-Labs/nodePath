@@ -1,6 +1,6 @@
 # NodePath Development Status
 
-**Last audited:** Build 11 — Monitoring, Security & Production Hardening (`apps/api`, `.github/workflows/ci.yml`)
+**Last audited:** Build 12 — Deployment & Public Release (`docs/DEPLOYMENT_GUIDE.md`, `docs/RELEASE_NOTES.md`, `scripts/smoke.mjs`)
 
 This document provides an accurate, honest snapshot of what is **implemented**, **partially implemented**, and **not yet implemented** in `Altacon-Labs/nodePath`.
 
@@ -34,7 +34,7 @@ All baseline checks pass on the current codebase:
 | **Analytics Engine (`packages/analytics` & `workers/analytics`)** | **Implemented (Build 05)** | Modular analytics (`wallet`, `cohorts`, `retention`, `protocol`, `ecosystem`, `metrics`) with daily/weekly/monthly cohorts, `null` for immature/missing windows, and Postgres `analytics_aggregates` worker integration (`dry-run` when `DATABASE_URL` is unset) | Connecting live `/api/v1/*` endpoints (Build 06) |
 | **Developer SDK (`packages/sdk`)** | **Implemented (Build 09)** | Full TypeScript `NodePathClient` (`network`, `accounts`, `contracts`, `protocols`, `analytics`, `health`, `openapi`), retries, structured errors (`NodePathApiError`), `#developers` portal UI, runnable `examples/quickstart.mjs`, and integration tests | Publishing `@nodepath/sdk` to npm & API key enforcement (Builds 10 & 12) |
 | **Monitoring, Security & Hardening** | **Implemented (Build 11)** | Redacted structured logger (`monitoring.ts`), rolling API latency/error telemetry (`p50`/`p95`), `/api/v1/monitoring/status`, ledger continuity/duplicate/analytics integrity checks, security response headers, E2E & load burst tests, CI `npm audit` & TypeScript gates | Managed production deployment & Mainnet smoke verification (Build 12) |
-| **CI Pipeline** | **Implemented** | `.github/workflows/ci.yml` verifying Node 22 & 24 (`check`, `test`, `next build`, worker dry-runs) | Automated linting, type-checking, DB integration tests, and E2E tests as builds progress |
+| **Deployment & Release (`docs/`, `scripts/smoke.mjs`)** | **Implemented (Build 12)** | Production `.env.example`, automated smoke test (`npm run smoke` / `--strict-live`), `docs/DEPLOYMENT_GUIDE.md`, `docs/RELEASE_NOTES.md`, and complete 12-build verification | Operator provisioning of managed PostgreSQL (`DATABASE_URL`), Vercel secrets, and running `--strict-live` smoke test against the live URL |
 
 ---
 

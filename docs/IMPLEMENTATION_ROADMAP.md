@@ -15,7 +15,7 @@ NodePath evolves incrementally across **12 independently testable, verifiable, a
 | **09** | Developer SDK & portal | Typed `packages/sdk` (`NodePathClient`) + developer portal & runnable examples | `build-09: implement NodePath developer SDK and portal` | **Completed in Build 09** |
 | **10** | Authentication & project workspaces | User auth, sessions, hashed API keys, RBAC, tenant isolation tests | `build-10: implement secure authentication and workspaces` | **Completed in Build 10** |
 | **11** | Monitoring, security & hardening | Health/lag telemetry, continuity checks, audit/E2E/load tests, backup/recovery | `build-11: harden security monitoring and reliability` | **Completed in Build 11** |
-| **12** | Deployment & public release | Managed infra, Mainnet providers, smoke tests, final release & evidence | `build-12: release NodePath Stellar intelligence platform` | Planned |
+| **12** | Deployment & public release | Managed infra, Mainnet providers, smoke tests, final release & evidence | `build-12: release NodePath Stellar intelligence platform` | **Completed in Build 12** |
 
 ---
 
