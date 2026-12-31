@@ -23,7 +23,7 @@ export function AuthScreen({mode = 'login'}) {
   const passwordRef = useRef(null);
   const termsRef = useRef(null);
 
-  const handleSubmit = event => {
+  const handleSubmit = async event => {
     event.preventDefault();
     const nextErrors = {email: '', password: ''};
     let firstInvalid = null;
@@ -54,14 +54,28 @@ export function AuthScreen({mode = 'login'}) {
     }
 
     setSubmitting(true);
-    setTimeout(() => {
+    try {
+      const endpoint = signUp ? '/api/v1/auth/register' : '/api/v1/auth/login';
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {'content-type': 'application/json'},
+        body: JSON.stringify({email: email.trim(), password})
+      });
+      const payload = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message = payload?.error?.message || `Authentication failed (${response.status})`;
+        toast(message, {error: true});
+        setSubmitting(false);
+        return;
+      }
       setPassword('');
       setSubmitting(false);
-      toast('Demo account validated. Redirecting to workspace…');
-      setTimeout(() => {
-        router.push('/#overview');
-      }, 800);
-    }, 600);
+      toast(signUp ? 'Account created. Session active.' : 'Signed in. Session active.');
+      router.push('/#overview');
+    } catch {
+      setSubmitting(false);
+      toast('Unable to reach authentication service.', {error: true});
+    }
   };
 
   return (

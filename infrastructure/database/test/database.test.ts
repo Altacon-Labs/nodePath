@@ -178,29 +178,32 @@ test('resolveDatabaseConfig validates PostgreSQL connection strings and pool set
 
 test('SQL migrations load, apply idempotently, detect checksum mismatch, and roll back cleanly', async () => {
   const migrations = await loadMigrations();
-  assert.ok(migrations.length >= 1);
+  assert.ok(migrations.length >= 2);
   assert.equal(migrations[0].version, '001_initial');
+  assert.equal(migrations[1].version, '002_auth_workspaces');
   assert.ok(migrations[0].upSql.includes('uq_contract_events_identity'));
 
   const pool = createMockPgPool();
   const appliedFirst = await migrateUp(pool);
-  assert.deepEqual(appliedFirst, ['001_initial']);
+  assert.deepEqual(appliedFirst, ['001_initial', '002_auth_workspaces']);
   assert.ok(pool.tables.has('ledger_checkpoints'));
   assert.ok(pool.tables.has('contract_events'));
   assert.ok(pool.tables.has('indexing_jobs'));
+  assert.ok(pool.tables.has('users'));
+  assert.ok(pool.tables.has('workspace_api_keys'));
 
   const appliedSecond = await migrateUp(pool);
   assert.deepEqual(appliedSecond, []);
 
   const records = await getAppliedMigrations(pool);
-  assert.equal(records.length, 1);
+  assert.equal(records.length, 2);
 
   pool.migrations.set('001_initial', {version: '001_initial', checksum: 'tampered', applied_at: new Date().toISOString()});
   await assert.rejects(() => migrateUp(pool), /Checksum mismatch/);
 
   pool.migrations.set('001_initial', {version: '001_initial', checksum: migrations[0].checksum, applied_at: new Date().toISOString()});
-  const rolledBack = await migrateDown(pool, 1);
-  assert.deepEqual(rolledBack, ['001_initial']);
+  const rolledBack = await migrateDown(pool, 2);
+  assert.deepEqual(rolledBack, ['002_auth_workspaces', '001_initial']);
   assert.equal(pool.tables.has('contract_events'), false);
 });
 
