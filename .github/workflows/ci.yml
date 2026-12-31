@@ -27,8 +27,16 @@ jobs:
       - name: Run syntax checks
         run: npm run check
 
-      - name: Run unit and integration tests
+      - name: Run TypeScript checks
+        run: |
+          npm run typecheck --workspace=@nodepath/sdk
+          npm run typecheck --workspace=@nodepath/stellar-client
+
+      - name: Run unit, integration, security, and E2E tests
         run: npm test
+
+      - name: Check critical dependency vulnerabilities
+        run: npm audit --audit-level=critical
 
       - name: Build Next.js web app
         run: npm run build --workspace=@nodepath/web

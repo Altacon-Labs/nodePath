@@ -121,6 +121,13 @@ export const OPENAPI_SPEC = Object.freeze({
         parameters: [{name: 'days', in: 'query', schema: {type: 'integer', minimum: 1, maximum: 90}}],
         responses: {'200': {description: 'Ecosystem adoption metrics'}}
       }
+    },
+    '/monitoring/status': {
+      get: {
+        summary: 'Operational monitoring, API latency, database health, and data integrity status',
+        parameters: [{name: 'network', in: 'query', schema: {type: 'string', enum: ['mainnet', 'testnet']}}],
+        responses: {'200': {description: 'Operational status and integrity report'}}
+      }
     }
   }
 });
