@@ -439,7 +439,7 @@ export function WorkspaceShell() {
           <div className="sidebar-header">
             <a className="brand" href="#explore">
               <span className="brand-badge">
-                <img src="/assets/icons/cube.svg" alt="" aria-hidden="true" width={20} height={20} />
+                <img src="/assets/icons/nodepath-logo.png" alt="NodePath" width={32} height={32} />
               </span>
               <span className="brand-text">NodePath</span>
             </a>
