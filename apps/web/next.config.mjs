@@ -1,7 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   distDir: 'dist',
-  transpilePackages: ['@nodepath/mock-data', '@nodepath/domain'],
+  transpilePackages: [
+    '@nodepath/api',
+    '@nodepath/analytics-engine',
+    '@nodepath/database',
+    '@nodepath/mock-data',
+    '@nodepath/domain'
+  ],
   async redirects() {
     return [
       {

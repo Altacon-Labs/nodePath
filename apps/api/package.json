@@ -3,10 +3,17 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./service": "./src/runtime.ts",
+    "./app": "./src/app.mjs"
+  },
   "scripts": {
-    "dev": "node --env-file-if-exists=../../.env src/server.mjs"
+    "dev": "node --env-file-if-exists=../../.env src/server.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
+    "@nodepath/analytics-engine": "0.1.0",
+    "@nodepath/database": "0.1.0",
     "@nodepath/domain": "0.1.0",
     "@nodepath/mock-data": "0.1.0"
   }
