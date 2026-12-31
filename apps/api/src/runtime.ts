@@ -2,11 +2,13 @@ import {createPgPool, resolveDatabaseConfig} from '@nodepath/database/config';
 import {createPostgresApiDataStore, type ApiDataStore} from './data-provider.ts';
 import {createRateLimiter, type RateLimiter} from './rate-limit.ts';
 import {createApiService} from './service.ts';
+import {createLiveStellarDataStore} from './stellar-live-store.ts';
 
 export * from './service.ts';
 export * from './data-provider.ts';
 export * from './rate-limit.ts';
 export * from './openapi.ts';
+export * from './stellar-live-store.ts';
 
 let cachedServicePromise: Promise<ReturnType<typeof createApiService>> | null = null;
 
@@ -23,6 +25,9 @@ export async function getDefaultApiService(): Promise<ReturnType<typeof createAp
       } catch {
         store = null;
       }
+    }
+    if (!store) {
+      store = createLiveStellarDataStore();
     }
     const maxRequests = Number(process.env.API_RATE_LIMIT_MAX || 120);
     const windowMs = Number(process.env.API_RATE_LIMIT_WINDOW_MS || 60_000);
