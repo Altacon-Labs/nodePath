@@ -274,6 +274,26 @@ export async function fetchContractExplorer(
   }
 }
 
+export async function fetchContractAnalytics(
+  contractId,
+  {network = 'mainnet', days = 30, granularity = 'day', fetcher = globalThis.fetch, timeout = 4000} = {}
+) {
+  const netParam = encodeURIComponent(network === 'testnet' ? 'testnet' : 'mainnet');
+  const idParam = encodeURIComponent(contractId);
+  try {
+    const res = await fetcher(
+      `/api/v1/contracts/${idParam}/analytics?network=${netParam}&days=${days}&granularity=${granularity}`,
+      {signal: AbortSignal.timeout(timeout), cache: 'no-store'}
+    );
+    if (!res.ok) return {status: res.status === 404 ? 'not_found' : 'unavailable'};
+    const body = await res.json();
+    if (body.mode !== 'live' || !body.data) return {status: 'unavailable'};
+    return {status: 'live', data: body.data, definitions: body.definitions || null};
+  } catch {
+    return {status: 'unavailable'};
+  }
+}
+
 export function sourceLabel(result) {
   if (!result) return 'Checking backend…';
   if (result.error) return 'Data source error · saved data shown';

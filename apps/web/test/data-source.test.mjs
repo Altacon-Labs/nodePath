@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readProject, readLiveExplore, fetchAccountExplorer, fetchContractExplorer, stellarExpertUrl, sourceLabel} from '../src/lib/data-source.mjs';
+import {readProject, readLiveExplore, fetchAccountExplorer, fetchContractExplorer, fetchContractAnalytics, stellarExpertUrl, sourceLabel} from '../src/lib/data-source.mjs';
 import {sampleProject,sampleExploreData} from '@nodepath/mock-data';
 const sample=sampleProject(),local={...sample,id:'own',source:'csv'};
 const reply=body=>async()=>({ok:true,json:async()=>body});
@@ -36,4 +36,7 @@ test('readLiveExplore uses /api/v1 when live and enforces strict production mock
  assert.equal(acc404.status,'not_found');
  const con400=await fetchContractExplorer('bad',{fetcher:async()=>({ok:false,status:400})});
  assert.equal(con400.status,'invalid');
+ const liveAnalytics=await fetchContractAnalytics('C'+'A'.repeat(55),{days:30,fetcher:async()=>({ok:true,json:async()=>({mode:'live',data:{invocationCount:42,uniqueAccounts:12}})})});
+ assert.equal(liveAnalytics.status,'live');
+ assert.equal(liveAnalytics.data.invocationCount,42);
 });

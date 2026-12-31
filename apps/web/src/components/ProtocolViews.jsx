@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect, useRef, useState} from 'react';
+import {fetchContractAnalytics, stellarExpertUrl} from '@/lib/data-source.mjs';
 import {
   CHAINS,
   DAY,
@@ -34,8 +35,9 @@ function EmptyState({title, description, actionLabel, onAction}) {
   );
 }
 
-function ProtocolBanner({project, days, onDaysChange}) {
-  const options = [...new Set([7, 30, 60, days])].sort((a, b) => a - b);
+function ProtocolBanner({project, days, onDaysChange, freshnessLabel, onExportReport}) {
+  const options = [...new Set([7, 14, 30, 60, 90, days])].sort((a, b) => a - b);
+  const stellarContract = isStellarChain(project.chainId) && /^C[A-Z2-7]{55}$/.test(project.contract);
 
   return (
     <div className="protocol-header-banner">
@@ -49,15 +51,35 @@ function ProtocolBanner({project, days, onDaysChange}) {
             Network: <strong>{CHAINS[project.chainId] || `Chain #${project.chainId}`}</strong>
           </span>
           <span className="proto-chip">
-            Contract: <code>{shortAddr(project.contract)}</code>
+            Contract:{' '}
+            {stellarContract ? (
+              <a
+                href={stellarExpertUrl('contract', project.contract)}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{color: 'var(--accent-sky)', textDecoration: 'none'}}
+              >
+                <code>{shortAddr(project.contract)}</code> ↗
+              </a>
+            ) : (
+              <code>{shortAddr(project.contract)}</code>
+            )}
           </span>
           <span className="proto-chip">
             History: <strong>{project.events.length.toLocaleString()} records</strong>
+          </span>
+          <span className={`badge-tag ${project.source === 'backend' ? 'live' : project.source === 'csv' ? 'csv' : 'mock'}`}>
+            {freshnessLabel || (project.source === 'backend' ? 'Live indexed' : project.source === 'csv' ? 'Local CSV' : 'Sample fixture')}
           </span>
         </div>
       </div>
 
       <div className="proto-banner-actions">
+        {onExportReport ? (
+          <button type="button" className="pill-tab" onClick={onExportReport}>
+            Export report
+          </button>
+        ) : null}
         <select
           className="proto-pill-select"
           aria-label="Analysis window"
@@ -199,6 +221,22 @@ export function CreateProjectView({projectCount, onCreate, onNavigate}) {
 }
 
 export function OverviewView({project, days, onDaysChange, onInspectWallets, onSync, onNavigate, isLoading = false}) {
+  const toast = useToast();
+  const [liveContractAnalytics, setLiveContractAnalytics] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setLiveContractAnalytics(null);
+    if (isStellarChain(project.chainId) && /^C[A-Z2-7]{55}$/.test(project.contract)) {
+      fetchContractAnalytics(project.contract, {days}).then(res => {
+        if (active && res.status === 'live') setLiveContractAnalytics(res.data);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [project.id, project.chainId, project.contract, days]);
+
   if (!project.events.length) {
     return (
       <>
@@ -212,13 +250,40 @@ export function OverviewView({project, days, onDaysChange, onInspectWallets, onS
   const m = summary(project.events, days);
   const delta = m.active - m.previous;
   const deltaPct = m.previous > 0 ? Math.round((delta / m.previous) * 100) : 0;
+  const txPerWallet = m.active ? Math.round((m.transactions / m.active) * 100) / 100 : 0;
   const peak = Math.max(...m.series);
   const avg = Math.round(m.series.reduce((a, b) => a + b, 0) / m.series.length);
   const low = Math.min(...m.series);
 
+  const exportOverviewReport = () => {
+    const report = {
+      generatedAt: new Date().toISOString(),
+      project: {id: project.id, name: project.name, chainId: project.chainId, contract: project.contract, source: project.source},
+      windowDays: days,
+      metrics: {
+        activeAccounts: m.active,
+        previousPeriodAccounts: m.previous,
+        growthPct: deltaPct,
+        newAccounts: m.newWallets,
+        returningAccounts: m.returning,
+        transactions: m.transactions,
+        txPerActiveAccount: txPerWallet
+      },
+      liveContractAnalytics: liveContractAnalytics || null
+    };
+    downloadText(`nodepath-${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${days}d-report.json`, JSON.stringify(report, null, 2), 'application/json');
+    toast('Analytics report exported.');
+  };
+
   return (
     <>
-      <ProtocolBanner project={project} days={days} onDaysChange={onDaysChange} />
+      <ProtocolBanner
+        project={project}
+        days={days}
+        onDaysChange={onDaysChange}
+        freshnessLabel={liveContractAnalytics ? 'Live /api/v1 synced' : undefined}
+        onExportReport={exportOverviewReport}
+      />
       <div className="section-top-spacer" />
       <div className="explore-container">
         <div className="bento-row bento-tri-grid">
@@ -330,14 +395,35 @@ export function OverviewView({project, days, onDaysChange, onInspectWallets, onS
               <div className="card-icon-badge">
                 <img src="/assets/icons/activity.svg" alt="" />
               </div>
-              <span className="bento-card-title">Adoption &amp; Retention Insights</span>
+              <span className="bento-card-title">Historical Comparison &amp; Contract Engagement</span>
+            </div>
+            <span className="project-directory-label">
+              {new Date(m.start).toISOString().slice(0, 10)} → {new Date(m.end).toISOString().slice(0, 10)}
+            </span>
+          </div>
+          <div className="bento-row project-detail-metric-grid" style={{marginBottom: 16}}>
+            <div className="bento-card project-detail-metric" style={{background: 'var(--row-bg)', boxShadow: 'none'}}>
+              <span>Previous {days}d wallets</span>
+              <strong>{m.previous.toLocaleString()}</strong>
+            </div>
+            <div className="bento-card project-detail-metric" style={{background: 'var(--row-bg)', boxShadow: 'none'}}>
+              <span>Period delta</span>
+              <strong>{delta >= 0 ? `+${delta}` : delta} ({delta >= 0 ? '+' : ''}{deltaPct}%)</strong>
+            </div>
+            <div className="bento-card project-detail-metric" style={{background: 'var(--row-bg)', boxShadow: 'none'}}>
+              <span>Tx / active wallet</span>
+              <strong>{txPerWallet}</strong>
+            </div>
+            <div className="bento-card project-detail-metric" style={{background: 'var(--row-bg)', boxShadow: 'none'}}>
+              <span>Live contract calls</span>
+              <strong>{liveContractAnalytics ? liveContractAnalytics.invocationCount.toLocaleString() : 'Local dataset'}</strong>
             </div>
           </div>
           <div>
             <p style={{fontSize: 13, color: 'var(--muted)', marginBottom: 14}}>
               {m.returning
-                ? `Returning wallets represent ${Math.round((m.returning / m.active) * 100)}% of overall activity. Dive into weekly retention cohorts to see follow-up resilience.`
-                : 'No returning wallets detected in this window. Import more historical records or test a wider analysis period.'}
+                ? `Returning accounts represent ${Math.round((m.returning / m.active) * 100)}% of overall activity. Active accounts measure distinct onchain addresses rather than unique human individuals.`
+                : 'No returning accounts detected in this window. Import more historical records or test a wider analysis period.'}
             </p>
             <div style={{display: 'flex', gap: 10, flexWrap: 'wrap'}}>
               <a href="#retention" className="track-cta-btn" style={{textDecoration: 'none'}}>
