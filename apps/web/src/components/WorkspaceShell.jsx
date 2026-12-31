@@ -24,6 +24,7 @@ import {
   WalletsView
 } from './ProtocolViews';
 import {DeveloperPortalView} from './DeveloperPortalView';
+import {DocsView} from './DocsView';
 import {ThemeToggle} from './ThemeToggle';
 import {useToast} from './Toasts';
 
@@ -219,6 +220,7 @@ export function WorkspaceShell() {
     else if (page.startsWith('contract/')) document.title = 'Contract Explorer · NodePath';
     else if (page.startsWith('tx/')) document.title = 'Transaction Explorer · NodePath';
     else if (page === 'developers') document.title = 'Developer Portal · NodePath';
+    else if (page === 'docs') document.title = 'Docs & Guide · NodePath';
     else if (page === 'settings') document.title = `${activeProject ? `${activeProject.name} · ` : ''}Settings · NodePath`;
     else if (!activeProject) document.title = 'Explore Ecosystem · NodePath';
     else document.title = `${activeProject.name} · NodePath`;
@@ -320,6 +322,8 @@ export function WorkspaceShell() {
     viewContent = <TransactionExplorerView txHash={hash} network={stellarNetwork} />;
   } else if (page === 'developers') {
     viewContent = <DeveloperPortalView />;
+  } else if (page === 'docs') {
+    viewContent = <DocsView onNavigate={navigate} />;
   } else if (page === 'settings') {
     viewContent = (
       <SettingsView
@@ -464,6 +468,10 @@ export function WorkspaceShell() {
               <a href="#developers" data-nav="developers" aria-current={page === 'developers' ? 'page' : undefined}>
                 <img src="/assets/icons/database.svg" alt="" aria-hidden="true" width={18} height={18} />
                 <span className="nav-text">Developers</span>
+              </a>
+              <a href="#docs" data-nav="docs" aria-current={page === 'docs' ? 'page' : undefined}>
+                <img src="/assets/icons/activity.svg" alt="" aria-hidden="true" width={18} height={18} />
+                <span className="nav-text">Docs</span>
               </a>
             </nav>
           </div>
