@@ -25,16 +25,17 @@ function ShowAllLink({href, ariaLabel}) {
   );
 }
 
-function ProjectDirectoryRow({chainId, project}) {
+function ProjectDirectoryRow({chainId, project, compact = false}) {
   const key = project.address || project.symbol || project.name;
   const href = `#project/${encodeURIComponent(chainId)}/${encodeURIComponent(key)}`;
-  const metrics = [
+  const allMetrics = [
     ['Daily tx', Number.isFinite(project.dailyTx) ? project.dailyTx.toLocaleString() : '—'],
     ['Active wallets', Number.isFinite(project.activeWallets) ? project.activeWallets.toLocaleString() : '—'],
     ['Network share', Number.isFinite(project.share) ? `${project.share}%` : '—'],
     ['Trend', Number.isFinite(project.trend) ? `${project.trend >= 0 ? '+' : ''}${project.trend}%` : '—'],
     ['Age', projectAgeLabel(project.ageDays)]
   ];
+  const metrics = compact ? [allMetrics[0], allMetrics[1], allMetrics[3]] : allMetrics;
 
   return (
     <a className="project-directory-row" href={href}>
@@ -49,7 +50,7 @@ function ProjectDirectoryRow({chainId, project}) {
           {project.category} · {project.identifier || shortAddr(project.address)}
         </span>
       </div>
-      <div className="project-row-metrics">
+      <div className={`project-row-metrics${compact ? ' project-row-metrics--compact' : ''}`}>
         {metrics.map(([label, value]) => (
           <span
             key={label}
@@ -301,20 +302,25 @@ export function ExploreView({
         <div className="explore-hero-copy">
           <span className="explore-banner-badge">
             <img src="/assets/icons/sparkle.svg" width={13} height={13} alt="" style={{filter: 'brightness(2)'}} />{' '}
-            ONCHAIN GROWTH INTELLIGENCE
+            STELLAR ECOSYSTEM INTELLIGENCE
           </span>
-          <h2>Growth is more than activity.</h2>
-          <p>Explore network signals, then measure wallet acquisition and retention for your own protocol.</p>
+          <h2>Explore Stellar &amp; Soroban growth.</h2>
+          <p>Inspect live network activity, search any Stellar account or contract, or track your protocol&apos;s retention.</p>
           <div className="explore-hero-ribbon">
-            <span>NETWORK SIGNALS</span>
-            <span>WALLET GROWTH</span>
-            <span>RETENTION</span>
+            <span>1. EXPLORE NETWORK</span>
+            <span>2. INSPECT PROTOCOLS</span>
+            <span>3. MEASURE RETENTION</span>
           </div>
         </div>
-        <button type="button" className="track-cta-btn" onClick={() => onNavigate('#create')}>
-          <img src="/assets/icons/cube.svg" width={16} height={16} alt="" style={{filter: 'var(--icon-filter)'}} />
-          Track a project
-        </button>
+        <div style={{display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center'}}>
+          <button type="button" className="track-cta-btn" onClick={() => onNavigate('#create')}>
+            <img src="/assets/icons/cube.svg" width={16} height={16} alt="" style={{filter: 'var(--icon-filter)'}} />
+            Track a project
+          </button>
+          <button type="button" className="pill-tab" onClick={() => onNavigate('#developers')}>
+            API &amp; SDK
+          </button>
+        </div>
       </div>
 
       <div className="explorer-controls-bar">
@@ -453,12 +459,10 @@ export function ExploreView({
               <div className="project-directory-scroll">
                 <div className="project-directory-column-header">
                   <span>Project</span>
-                  <div className="project-row-metrics">
+                  <div className="project-row-metrics project-row-metrics--compact">
                     <span>Daily tx</span>
-                    <span>Active wallets</span>
-                    <span>Network share</span>
+                    <span>Wallets</span>
                     <span>Trend</span>
-                    <span>Age</span>
                   </div>
                 </div>
                 <div className="project-directory-list" ref={projectViewportRef}>
@@ -473,6 +477,7 @@ export function ExploreView({
                             key={project.address || project.symbol || project.name}
                             chainId={chainId}
                             project={project}
+                            compact
                           />
                         ))}
                         {!visibleProjects.length ? (
@@ -486,6 +491,7 @@ export function ExploreView({
                               key={`copy-${project.address || project.symbol || project.name}`}
                               chainId={chainId}
                               project={project}
+                              compact
                             />
                           ))}
                         </div>
