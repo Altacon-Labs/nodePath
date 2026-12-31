@@ -1,6 +1,6 @@
 # NodePath Development Status
 
-**Last audited:** Build 08 — NodePath Analytics (`apps/web`)
+**Last audited:** Build 09 — Developer SDK & Portal (`packages/sdk`, `apps/web`)
 
 This document provides an accurate, honest snapshot of what is **implemented**, **partially implemented**, and **not yet implemented** in `Altacon-Labs/nodePath`.
 
@@ -32,7 +32,7 @@ All baseline checks pass on the current codebase:
 | **PostgreSQL Persistence (`infrastructure/database`)** | **Implemented (Build 03)** | PostgreSQL schema (`001_initial.sql`), transactional up/down migrator with SHA-256 checksums, `config/index.ts` (`resolveDatabaseConfig`, `createPgPool`, `withTransaction`), idempotent repositories (`ON CONFLICT`), seeds, unit tests | Installing `pg` driver & wiring into indexer/analytics workers (Builds 04–05) |
 | **Indexer Worker (`workers/indexer`)** | **Implemented (Build 04)** | Modular Stellar indexer (`sources`, `collectors`, `normalizers`, `checkpoint`, `processors`, `backfill`, `recovery`, `engine.ts`) with lag/gap detection, retry recovery, and dry-run CLI fallback when `DATABASE_URL` is unset | Live daemon scheduling & production deployment (Builds 11–12) |
 | **Analytics Engine (`packages/analytics` & `workers/analytics`)** | **Implemented (Build 05)** | Modular analytics (`wallet`, `cohorts`, `retention`, `protocol`, `ecosystem`, `metrics`) with daily/weekly/monthly cohorts, `null` for immature/missing windows, and Postgres `analytics_aggregates` worker integration (`dry-run` when `DATABASE_URL` is unset) | Connecting live `/api/v1/*` endpoints (Build 06) |
-| **Developer SDK (`packages/sdk`)** | **Partially Implemented (Stub)** | Minimal 6-line `createClient` (`overview`, `wallet`) | Typed `NodePathClient`, contract/account/analytics methods, developer portal (Build 09) |
+| **Developer SDK (`packages/sdk`)** | **Implemented (Build 09)** | Full TypeScript `NodePathClient` (`network`, `accounts`, `contracts`, `protocols`, `analytics`, `health`, `openapi`), retries, structured errors (`NodePathApiError`), `#developers` portal UI, runnable `examples/quickstart.mjs`, and integration tests | Publishing `@nodepath/sdk` to npm & API key enforcement (Builds 10 & 12) |
 | **Auth, RBAC & Monitoring** | **Not Implemented** | UI preview routes (`/sign-up`, `/login`, `/sign-in`) only | Real sessions, hashed API keys, tenant isolation, operational telemetry (Builds 10–11) |
 | **CI Pipeline** | **Implemented** | `.github/workflows/ci.yml` verifying Node 22 & 24 (`check`, `test`, `next build`, worker dry-runs) | Automated linting, type-checking, DB integration tests, and E2E tests as builds progress |
 
