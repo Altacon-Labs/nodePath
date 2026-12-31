@@ -2,15 +2,18 @@
 
 import Link from 'next/link';
 import {useCallback, useEffect, useRef, useState} from 'react';
-import {readExplore, readProject} from '@/lib/data-source.mjs';
+import {readLiveExplore, readProject} from '@/lib/data-source.mjs';
 import {downloadText} from '@/lib/format.mjs';
 import {DAY, summary} from '@/lib/model.mjs';
 import {createStore} from '@/lib/store.mjs';
 import {
+  AccountExplorerView,
   AllProjectsView,
   AllTransactionsView,
+  ContractExplorerView,
   ExploreView,
-  ProjectDetailView
+  ProjectDetailView,
+  TransactionExplorerView
 } from './ExploreViews';
 import {
   CreateProjectView,
@@ -20,6 +23,7 @@ import {
   SettingsView,
   WalletsView
 } from './ProtocolViews';
+import {DeveloperPortalView} from './DeveloperPortalView';
 import {ThemeToggle} from './ThemeToggle';
 import {useToast} from './Toasts';
 
@@ -39,6 +43,7 @@ export function WorkspaceShell() {
   const [page, setPage] = useState('explore');
   const [exploreState, setExploreState] = useState(null);
   const [selectedChain, setSelectedChain] = useState('stellar');
+  const [stellarNetwork, setStellarNetwork] = useState('mainnet');
   const [projectAgeFilter, setProjectAgeFilter] = useState('all');
   const [days, setDays] = useState(30);
   const [filter, setFilter] = useState('All');
@@ -116,7 +121,8 @@ export function WorkspaceShell() {
       }
     } catch {}
 
-    readExplore().then(result => setExploreState(result));
+    const requireLive = process.env.NEXT_PUBLIC_REQUIRE_LIVE_API === '1';
+    readLiveExplore({network: stellarNetwork, allowMockFallback: !requireLive}).then(result => setExploreState(result));
 
     const onHashChange = () => {
       setPage(parseHash(window.location.hash));
@@ -126,6 +132,11 @@ export function WorkspaceShell() {
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  useEffect(() => {
+    const requireLive = process.env.NEXT_PUBLIC_REQUIRE_LIVE_API === '1';
+    readLiveExplore({network: stellarNetwork, allowMockFallback: !requireLive}).then(result => setExploreState(result));
+  }, [stellarNetwork]);
 
   const activeProject = storeState.projects.find(p => p.id === storeState.activeId) || null;
 
@@ -173,7 +184,10 @@ export function WorkspaceShell() {
     page === 'explore' ||
     page.startsWith('project/') ||
     page.startsWith('projects/') ||
-    page.startsWith('transactions/');
+    page.startsWith('transactions/') ||
+    page.startsWith('account/') ||
+    page.startsWith('contract/') ||
+    page.startsWith('tx/');
 
   useEffect(() => {
     if (page === 'explore') document.title = 'Explore Ecosystem · NodePath';
@@ -181,6 +195,10 @@ export function WorkspaceShell() {
     else if (page.startsWith('projects/')) document.title = 'Projects · NodePath';
     else if (page.startsWith('transactions/')) document.title = 'Recent Transactions · NodePath';
     else if (page.startsWith('project/')) document.title = 'Project · NodePath';
+    else if (page.startsWith('account/')) document.title = 'Account Explorer · NodePath';
+    else if (page.startsWith('contract/')) document.title = 'Contract Explorer · NodePath';
+    else if (page.startsWith('tx/')) document.title = 'Transaction Explorer · NodePath';
+    else if (page === 'developers') document.title = 'Developer Portal · NodePath';
     else if (page === 'settings') document.title = `${activeProject ? `${activeProject.name} · ` : ''}Settings · NodePath`;
     else if (!activeProject) document.title = 'Explore Ecosystem · NodePath';
     else document.title = `${activeProject.name} · NodePath`;
@@ -234,6 +252,8 @@ export function WorkspaceShell() {
         exploreState={exploreState}
         selectedChain={selectedChain}
         onSelectChain={setSelectedChain}
+        stellarNetwork={stellarNetwork}
+        onSelectStellarNetwork={setStellarNetwork}
         projectAgeFilter={projectAgeFilter}
         onAgeFilterChange={setProjectAgeFilter}
         onNavigate={navigate}
@@ -269,6 +289,17 @@ export function WorkspaceShell() {
         projectKey={decodeURIComponent(rawKey || '')}
       />
     );
+  } else if (page.startsWith('account/')) {
+    const addr = decodeURIComponent(page.split('/')[1] || '');
+    viewContent = <AccountExplorerView address={addr} network={stellarNetwork} />;
+  } else if (page.startsWith('contract/')) {
+    const cid = decodeURIComponent(page.split('/')[1] || '');
+    viewContent = <ContractExplorerView contractId={cid} network={stellarNetwork} />;
+  } else if (page.startsWith('tx/')) {
+    const hash = decodeURIComponent(page.split('/')[1] || '');
+    viewContent = <TransactionExplorerView txHash={hash} network={stellarNetwork} />;
+  } else if (page === 'developers') {
+    viewContent = <DeveloperPortalView />;
   } else if (page === 'settings') {
     viewContent = (
       <SettingsView
@@ -408,6 +439,10 @@ export function WorkspaceShell() {
               <a href="#explore" data-nav="explore" aria-current={isExploreRoute ? 'page' : undefined}>
                 <img src="/assets/icons/compass.svg" alt="" aria-hidden="true" width={18} height={18} />
                 <span className="nav-text">Explore</span>
+              </a>
+              <a href="#developers" data-nav="developers" aria-current={page === 'developers' ? 'page' : undefined}>
+                <img src="/assets/icons/database.svg" alt="" aria-hidden="true" width={18} height={18} />
+                <span className="nav-text">Developers</span>
               </a>
             </nav>
           </div>

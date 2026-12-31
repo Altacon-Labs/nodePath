@@ -1,9 +1,30 @@
 {
   "name": "@nodepath/sdk",
   "version": "0.1.0",
-  "private": true,
+  "description": "Official TypeScript SDK for the NodePath Stellar Ecosystem Intelligence API",
+  "license": "MIT",
   "type": "module",
-  "exports": "./src/index.mjs",
-  "scripts": {},
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src",
+    "examples",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "npm run typecheck",
+    "test": "node --test test/*.test.mjs",
+    "example": "node examples/quickstart.mjs"
+  },
   "dependencies": {}
 }
